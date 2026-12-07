@@ -1,6 +1,6 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { Lock, Plus } from "lucide-react";
 import { useLifeOS } from "@/context/LifeOSContext";
 import { IOS_SPRING } from "@/lib/motion";
@@ -133,7 +133,7 @@ export function LowEnergyLockedButton({
                 }}
                 className="pointer-events-auto"
               >
-                <motion.div
+                <m.div
                   ref={noticeRef}
                   data-testid="low-energy-lock-notice"
                   initial={{
@@ -163,7 +163,7 @@ export function LowEnergyLockedButton({
                   >
                     Turn off Low-Energy
                   </button>
-                </motion.div>
+                </m.div>
               </div>
             ) : null}
           </AnimatePresence>,
@@ -173,7 +173,7 @@ export function LowEnergyLockedButton({
 
   return (
     <>
-      <motion.button
+      <m.button
         ref={btnRef}
         type="button"
         data-testid="low-energy-locked-btn"
@@ -196,7 +196,7 @@ export function LowEnergyLockedButton({
       >
         <Lock className="h-3 w-3 shrink-0" />
         <span>{label}</span>
-      </motion.button>
+      </m.button>
       {portalNotice}
     </>
   );

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { toast } from "sonner";
 import {
   ArrowRight,
@@ -283,7 +283,7 @@ export function SprintTab() {
 
           <AnimatePresence initial={false}>
             {contentOpen ? (
-              <motion.div
+              <m.div
                 initial={{ height: 0, opacity: 0 }}
                 animate={{ height: "auto", opacity: 1 }}
                 exit={{ height: 0, opacity: 0 }}
@@ -306,9 +306,8 @@ export function SprintTab() {
                   ) : (
                     <AnimatePresence initial={false}>
                       {data.contentBank.map((item) => (
-                        <motion.div
+                        <m.div
                           key={item.id}
-                          layout
                           initial={{ opacity: 0, y: -4 }}
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, scale: 0.97 }}
@@ -358,12 +357,12 @@ export function SprintTab() {
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
                           </div>
-                        </motion.div>
+                        </m.div>
                       ))}
                     </AnimatePresence>
                   )}
                 </div>
-              </motion.div>
+              </m.div>
             ) : null}
           </AnimatePresence>
         </Card>
@@ -398,9 +397,8 @@ export function SprintTab() {
                 ) : (
                   <AnimatePresence initial={false}>
                     {data.brainDump.map((item) => (
-                      <motion.div
+                      <m.div
                         key={item.id}
-                        layout
                         initial={{ opacity: 0, y: -4 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.97 }}
@@ -444,7 +442,7 @@ export function SprintTab() {
                           <Trash2 className="h-3 w-3" />
                         </button>
                       </div>
-                    </motion.div>
+                    </m.div>
                   ))}
                   </AnimatePresence>
                 )}
@@ -478,9 +476,8 @@ export function SprintTab() {
               <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
                 <AnimatePresence initial={false}>
                   {data.wins.map((win) => (
-                    <motion.div
+                    <m.div
                       key={win.id}
-                      layout
                       initial={{ opacity: 0, y: -4 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, scale: 0.97 }}
@@ -506,7 +503,7 @@ export function SprintTab() {
                       >
                         <Trash2 className="h-3 w-3" />
                       </button>
-                    </motion.div>
+                    </m.div>
                   ))}
                 </AnimatePresence>
               </div>
@@ -553,7 +550,7 @@ export function SprintTab() {
                   const active =
                     contentType.trim().toLowerCase() === item.toLowerCase();
                   return (
-                    <motion.button
+                    <m.button
                       key={item}
                       type="button"
                       whileTap={{ scale: 0.96 }}
@@ -567,7 +564,7 @@ export function SprintTab() {
                       )}
                     >
                       {item}
-                    </motion.button>
+                    </m.button>
                   );
                 })}
               </div>

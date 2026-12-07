@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import {
   BatteryLow,
   Briefcase,
@@ -21,6 +21,7 @@ import {
 import { IOS_SPRING } from "@/lib/motion";
 import { cn, offsetDaysIso } from "@/lib/utils";
 import { MobileGlassDock } from "@/components/layout/MobileGlassDock";
+import { SolaceLogo } from "@/components/ui/solace-logo";
 
 export interface NavItem {
   id: TabId;
@@ -84,6 +85,10 @@ const MOBILE_NAV_ORDER: TabId[] = [
   "vibe-lab",
 ];
 
+const MOBILE_ITEMS = MOBILE_NAV_ORDER.map(
+  (id) => NAV_ITEMS.find((item) => item.id === id)!
+);
+
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "ME";
@@ -146,6 +151,8 @@ export function AppShell({ onOpenSettings, children }: AppShellProps) {
   } | null>(null);
   const prevLowEnergyRef = React.useRef(data.lowEnergyMode);
   const lastNonFinanceTabRef = React.useRef<TabId>("dashboard");
+  const scrolledRef = React.useRef(false);
+  const scrolledPastTitleRef = React.useRef(false);
 
   React.useEffect(() => {
     if (activeTab !== "finance") {
@@ -165,22 +172,42 @@ export function AppShell({ onOpenSettings, children }: AppShellProps) {
   }, [data.lowEnergyMode]);
 
   React.useEffect(() => {
-    const onScroll = () => {
+    let rafId: number | null = null;
+
+    const updateScrollFlags = () => {
+      rafId = null;
       const y = window.scrollY;
-      setScrolled(y > 10);
-      setScrolledPastTitle(y > 44);
+      const nextScrolled = y > 10;
+      const nextPastTitle = y > 44;
+      if (scrolledRef.current !== nextScrolled) {
+        scrolledRef.current = nextScrolled;
+        setScrolled(nextScrolled);
+      }
+      if (scrolledPastTitleRef.current !== nextPastTitle) {
+        scrolledPastTitleRef.current = nextPastTitle;
+        setScrolledPastTitle(nextPastTitle);
+      }
     };
-    onScroll();
+
+    const onScroll = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(updateScrollFlags);
+    };
+
+    updateScrollFlags();
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
   }, []);
 
   const currentNav =
     NAV_ITEMS.find((item) => item.id === activeTab) ?? NAV_ITEMS[0];
 
-  const mobileItems = MOBILE_NAV_ORDER.map(
-    (id) => NAV_ITEMS.find((item) => item.id === id)!
-  );
+  const mobileItems = MOBILE_ITEMS;
 
   const initials = getInitials(data.profile.name);
 
@@ -210,7 +237,7 @@ export function AppShell({ onOpenSettings, children }: AppShellProps) {
       {/* Subtle Apple-Style Screen Edge Aura on Low-Energy Toggle */}
       <AnimatePresence>
         {edgeAura ? (
-          <motion.div
+          <m.div
             key={`edge-aura-${edgeAura.key}`}
             data-testid="low-energy-edge-aura"
             aria-hidden="true"
@@ -252,22 +279,12 @@ export function AppShell({ onOpenSettings, children }: AppShellProps) {
           {!sidebarCollapsed ? (
             <button
               type="button"
-              onClick={onOpenSettings}
-              aria-label="Open Profile and Settings"
-              className="flex min-w-0 items-center gap-2.5 rounded-xl py-1 pl-0.5 pr-2 text-left transition-colors hover:bg-[var(--bg-subtle)] cursor-pointer"
+              data-testid="sidebar-solace-brand"
+              onClick={() => setActiveTab("dashboard")}
+              aria-label="Solace Dashboard"
+              className="flex min-w-0 items-center rounded-xl py-1 pl-0.5 pr-2 text-left transition-opacity hover:opacity-85 cursor-pointer"
             >
-              <ProfileAvatar
-                initials={initials}
-                avatarUrl={data.profile.avatarUrl}
-              />
-              <div className="min-w-0">
-                <p className="truncate text-xs font-semibold tracking-tight">
-                  {data.profile.name || "Life OS"}
-                </p>
-                <p className="truncate text-[10px] text-[var(--text-muted)]">
-                  Life OS
-                </p>
-              </div>
+              <SolaceLogo size={26} />
             </button>
           ) : null}
           <button
@@ -292,7 +309,7 @@ export function AppShell({ onOpenSettings, children }: AppShellProps) {
             const Icon = item.icon;
             const active = activeTab === item.id;
             return (
-              <motion.button
+              <m.button
                 key={item.id}
                 type="button"
                 whileTap={{ scale: 0.97 }}
@@ -308,7 +325,7 @@ export function AppShell({ onOpenSettings, children }: AppShellProps) {
                 )}
               >
                 {active ? (
-                  <motion.span
+                  <m.span
                     layoutId="desktop-sidebar-active"
                     transition={IOS_SPRING}
                     className="absolute inset-0 rounded-xl border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)]"
@@ -325,7 +342,7 @@ export function AppShell({ onOpenSettings, children }: AppShellProps) {
                 {!sidebarCollapsed ? (
                   <span className="relative z-10 truncate">{item.label}</span>
                 ) : null}
-              </motion.button>
+              </m.button>
             );
           })}
         </nav>
@@ -346,7 +363,9 @@ export function AppShell({ onOpenSettings, children }: AppShellProps) {
               size="sm"
             />
             {!sidebarCollapsed ? (
-              <span className="truncate">Profile & Settings</span>
+              <span className="truncate">
+                {data.profile.name || "Profile & Settings"}
+              </span>
             ) : null}
           </button>
         </div>
@@ -366,7 +385,7 @@ export function AppShell({ onOpenSettings, children }: AppShellProps) {
         >
           <div className="flex min-w-0 items-center gap-2.5">
             {/* Clickable Profile Avatar on mobile */}
-            <motion.button
+            <m.button
               type="button"
               whileTap={{ scale: 0.97 }}
               transition={IOS_SPRING}
@@ -383,7 +402,7 @@ export function AppShell({ onOpenSettings, children }: AppShellProps) {
                 initials={initials}
                 avatarUrl={data.profile.avatarUrl}
               />
-            </motion.button>
+            </m.button>
 
             <div className="min-w-0">
               <span
@@ -405,7 +424,7 @@ export function AppShell({ onOpenSettings, children }: AppShellProps) {
             data-testid="header-action-capsule"
             className="liquid-glass-pill inline-flex shrink-0 items-center gap-0.5 rounded-full p-1"
           >
-            <motion.button
+            <m.button
               type="button"
               whileTap={{ scale: 0.92 }}
               transition={IOS_SPRING}
@@ -426,14 +445,14 @@ export function AppShell({ onOpenSettings, children }: AppShellProps) {
               )}
             >
               <Wallet className="h-4 w-4" />
-            </motion.button>
+            </m.button>
 
             <span
               aria-hidden="true"
               className="h-4 w-px bg-[var(--border-subtle)]"
             />
 
-            <motion.button
+            <m.button
               type="button"
               data-testid="header-theme-toggle"
               whileTap={{ scale: 0.92 }}
@@ -452,7 +471,7 @@ export function AppShell({ onOpenSettings, children }: AppShellProps) {
               className="inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-[var(--bg-subtle)]/70 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40"
             >
               <ThemeToggleIcon theme={theme} />
-            </motion.button>
+            </m.button>
           </div>
         </header>
 
@@ -460,7 +479,7 @@ export function AppShell({ onOpenSettings, children }: AppShellProps) {
         <AnimatePresence>
           {data.lowEnergyMode ? (
             <div className="pointer-events-none sticky top-14 z-20 flex justify-center px-4 pt-1 pb-2">
-              <motion.div
+              <m.div
                 key="low-energy-dynamic-pill"
                 data-testid="low-energy-dynamic-pill"
                 initial={{ opacity: 0, y: -14, scale: 0.94 }}
@@ -481,7 +500,7 @@ export function AppShell({ onOpenSettings, children }: AppShellProps) {
                 >
                   Off
                 </button>
-              </motion.div>
+              </m.div>
             </div>
           ) : null}
         </AnimatePresence>
@@ -490,7 +509,7 @@ export function AppShell({ onOpenSettings, children }: AppShellProps) {
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-28 pt-2 md:px-6 md:pb-10">
           <AnimatePresence mode="popLayout" initial={false}>
             {activeTab === "finance" ? (
-              <motion.div
+              <m.div
                 key="tab-finance"
                 data-testid="finance-morph-view"
                 initial={{ opacity: 0, scale: 0.96, y: -8 }}
@@ -516,9 +535,9 @@ export function AppShell({ onOpenSettings, children }: AppShellProps) {
                   </p>
                 </div>
                 {children}
-              </motion.div>
+              </m.div>
             ) : (
-              <motion.div
+              <m.div
                 key={activeTab}
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -559,7 +578,7 @@ export function AppShell({ onOpenSettings, children }: AppShellProps) {
                   </p>
                 </div>
                 {children}
-              </motion.div>
+              </m.div>
             )}
           </AnimatePresence>
         </main>

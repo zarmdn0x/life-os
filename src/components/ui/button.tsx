@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { cva, type VariantProps } from "class-variance-authority";
 import { IOS_SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -56,7 +56,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     }
 
     return (
-      <motion.button
+      <m.button
         whileTap={{ scale: 0.96 }}
         whileHover={{ y: -0.5 }}
         transition={IOS_SPRING}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import {
   ArrowDown,
   ArrowLeft,
@@ -33,6 +33,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { SolaceLogo } from "@/components/ui/solace-logo";
 import {
   Dialog,
   DialogContent,
@@ -41,7 +42,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-export const ONBOARDING_STORAGE_KEY = "life-os-onboarded";
+import { ONBOARDING_STORAGE_KEY } from "@/lib/constants";
+export { ONBOARDING_STORAGE_KEY };
 const TOTAL_STEPS = 5;
 
 interface OnboardingModalProps {
@@ -52,7 +54,7 @@ interface OnboardingModalProps {
 const STEP_META = [
   {
     title: "Make it yours",
-    description: "Set your name, theme, and currencies. Changes apply live.",
+    description: "A calm workspace that adapts to your energy.",
   },
   {
     title: "Your day, at your pace",
@@ -287,7 +289,7 @@ export function OnboardingModal({ open, onOpenChange }: OnboardingModalProps) {
             {Array.from({ length: TOTAL_STEPS }).map((_, idx) => {
               const active = idx === step;
               return (
-                <motion.button
+                <m.button
                   key={idx}
                   type="button"
                   role="tab"
@@ -322,6 +324,11 @@ export function OnboardingModal({ open, onOpenChange }: OnboardingModalProps) {
         </div>
 
         <DialogHeader>
+          {step === 0 ? (
+            <div data-testid="onboarding-solace-logo" className="mb-0.5">
+              <SolaceLogo size={28} wordmarkClassName="text-base" />
+            </div>
+          ) : null}
           <DialogTitle className="text-lg font-bold tracking-[-0.02em]">
             {meta.title}
           </DialogTitle>
@@ -332,7 +339,7 @@ export function OnboardingModal({ open, onOpenChange }: OnboardingModalProps) {
         <div className="relative min-h-[292px] overflow-x-hidden py-1">
           <AnimatePresence mode="popLayout" initial={false} custom={direction}>
             {step === 0 ? (
-              <motion.div
+              <m.div
                 key="step-0"
                 custom={direction}
                 variants={slideVariants}
@@ -411,7 +418,7 @@ export function OnboardingModal({ open, onOpenChange }: OnboardingModalProps) {
                           )}
                         >
                           {active ? (
-                            <motion.span
+                            <m.span
                               layoutId="onboarding-theme-pill"
                               transition={IOS_SPRING}
                               className="absolute inset-0 rounded-xl border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)]"
@@ -447,7 +454,7 @@ export function OnboardingModal({ open, onOpenChange }: OnboardingModalProps) {
                     {WORLD_CURRENCY_OPTIONS.map((opt) => {
                       const active = data.activeCurrencies.includes(opt.code);
                       return (
-                        <motion.button
+                        <m.button
                           key={opt.code}
                           type="button"
                           whileTap={{ scale: 0.96 }}
@@ -467,7 +474,7 @@ export function OnboardingModal({ open, onOpenChange }: OnboardingModalProps) {
                             <Check className="h-2.5 w-2.5 shrink-0" />
                           ) : null}
                           <span>{opt.code}</span>
-                        </motion.button>
+                        </m.button>
                       );
                     })}
                   </div>
@@ -481,11 +488,11 @@ export function OnboardingModal({ open, onOpenChange }: OnboardingModalProps) {
                     </p>
                   ) : null}
                 </div>
-              </motion.div>
+              </m.div>
             ) : null}
 
             {step === 1 ? (
-              <motion.div
+              <m.div
                 key="step-1"
                 custom={direction}
                 variants={slideVariants}
@@ -624,11 +631,11 @@ export function OnboardingModal({ open, onOpenChange }: OnboardingModalProps) {
                     </div>
                   ) : null}
                 </div>
-              </motion.div>
+              </m.div>
             ) : null}
 
             {step === 2 ? (
-              <motion.div
+              <m.div
                 key="step-2"
                 custom={direction}
                 variants={slideVariants}
@@ -708,11 +715,11 @@ export function OnboardingModal({ open, onOpenChange }: OnboardingModalProps) {
                     )}
                   </div>
                 </div>
-              </motion.div>
+              </m.div>
             ) : null}
 
             {step === 3 ? (
-              <motion.div
+              <m.div
                 key="step-3"
                 custom={direction}
                 variants={slideVariants}
@@ -843,11 +850,11 @@ export function OnboardingModal({ open, onOpenChange }: OnboardingModalProps) {
                     </div>
                   ) : null}
                 </div>
-              </motion.div>
+              </m.div>
             ) : null}
 
             {step === 4 ? (
-              <motion.div
+              <m.div
                 key="step-4"
                 custom={direction}
                 variants={slideVariants}
@@ -921,7 +928,7 @@ export function OnboardingModal({ open, onOpenChange }: OnboardingModalProps) {
                     </p>
                   </div>
                 </div>
-              </motion.div>
+              </m.div>
             ) : null}
           </AnimatePresence>
         </div>
@@ -966,7 +973,7 @@ export function OnboardingModal({ open, onOpenChange }: OnboardingModalProps) {
               onClick={handleLaunch}
             >
               <Rocket className="h-3.5 w-3.5" />
-              Start Life OS
+              Start Solace
             </Button>
           )}
         </div>

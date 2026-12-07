@@ -1,11 +1,11 @@
 {
-  "name": "Life OS",
-  "short_name": "Life OS",
-  "description": "Personal tasks, projects, and finances",
+  "name": "Solace",
+  "short_name": "Solace",
+  "description": "A calm workspace that adapts to your energy.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0E1420",
-  "theme_color": "#0E1420",
+  "background_color": "#0B1120",
+  "theme_color": "#0B1120",
   "orientation": "portrait-primary",
   "icons": [
     {

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { toast } from "sonner";
 import {
   ArrowUpRight,
@@ -330,63 +330,62 @@ export function VibeLabTab() {
                     {milestones.length > 0 ? (
                       <div className="space-y-1">
                         <AnimatePresence initial={false}>
-                          {milestones.map((m) => (
-                            <motion.div
-                              key={m.id}
-                              layout
+                          {milestones.map((milestone) => (
+                            <m.div
+                              key={milestone.id}
                               initial={{ opacity: 0, y: -4 }}
                               animate={{ opacity: 1, y: 0 }}
                               exit={{ opacity: 0, height: 0 }}
                               transition={IOS_SPRING}
                               className="group flex items-center justify-between gap-2 rounded-lg px-1.5 py-1 transition-colors hover:bg-[var(--bg-surface)]"
                             >
-                              <motion.button
+                              <m.button
                                 type="button"
                                 whileTap={{ scale: 0.96 }}
                                 transition={IOS_SPRING}
                                 onClick={() =>
-                                  handleToggleMilestone(exp.id, m.id)
+                                  handleToggleMilestone(exp.id, milestone.id)
                                 }
-                                aria-pressed={m.completed}
+                                aria-pressed={milestone.completed}
                                 className="flex min-w-0 flex-1 items-center gap-2 text-left cursor-pointer"
                               >
-                                <motion.span
+                                <m.span
                                   whileTap={{ scale: 0.9 }}
                                   transition={IOS_SPRING}
                                   className={cn(
                                     "flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border transition-colors",
-                                    m.completed
+                                    milestone.completed
                                       ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]"
                                       : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--accent)]/60"
                                   )}
                                 >
-                                  {m.completed ? (
+                                  {milestone.completed ? (
                                     <Check className="h-2.5 w-2.5 stroke-[3]" />
                                   ) : null}
-                                </motion.span>
+                                </m.span>
                                 <span
                                   className={cn(
                                     "truncate text-xs leading-relaxed",
-                                    m.completed
+                                    milestone.completed
                                       ? "line-through text-[var(--text-muted)]"
                                       : "text-[var(--text-primary)]"
                                   )}
                                 >
-                                  {m.title}
+                                  {milestone.title}
                                 </span>
-                              </motion.button>
+                              </m.button>
 
                               <button
                                 type="button"
                                 onClick={() =>
-                                  handleDeleteMilestone(exp.id, m.id)
+                                  handleDeleteMilestone(exp.id, milestone.id)
                                 }
-                                aria-label={`Delete milestone ${m.title}`}
+                                aria-label={`Delete milestone ${milestone.title}`}
                                 className="shrink-0 rounded-md p-1 text-[var(--text-muted)] opacity-100 transition-opacity hover:bg-[var(--priority-soft-bg)] hover:text-[var(--priority)] sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100 cursor-pointer"
                               >
                                 <Trash2 className="h-3 w-3" />
                               </button>
-                            </motion.div>
+                            </m.div>
                           ))}
                         </AnimatePresence>
                       </div>
@@ -570,7 +569,7 @@ export function VibeLabTab() {
                   const active =
                     type.trim().toLowerCase() === item.toLowerCase();
                   return (
-                    <motion.button
+                    <m.button
                       key={item}
                       type="button"
                       whileTap={{ scale: 0.96 }}
@@ -584,7 +583,7 @@ export function VibeLabTab() {
                       )}
                     >
                       {item}
-                    </motion.button>
+                    </m.button>
                   );
                 })}
               </div>

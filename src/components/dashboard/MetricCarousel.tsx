@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import {
   animate,
-  motion,
+  m,
   MotionValue,
   PanInfo,
   useMotionValue,
@@ -68,7 +68,7 @@ function MetricSlide({
   );
 
   return (
-    <motion.div
+    <m.div
       role="button"
       tabIndex={0}
       aria-label={`${slide.label}: ${slide.value}`}
@@ -120,7 +120,7 @@ function MetricSlide({
       <span className="shrink-0 pr-1 text-[11px] font-medium text-[var(--accent)] md:pr-20">
         {slide.ctaLabel} →
       </span>
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -211,7 +211,7 @@ export function MetricCarousel({ slides }: MetricCarouselProps) {
         aria-label="Key metrics carousel"
         className="relative overflow-hidden"
       >
-        <motion.div
+        <m.div
           drag="x"
           dragDirectionLock
           dragElastic={0.22}
@@ -236,11 +236,11 @@ export function MetricCarousel({ slides }: MetricCarouselProps) {
               }}
             />
           ))}
-        </motion.div>
+        </m.div>
 
         {/* Subtle Desktop Chevrons */}
         <div className="hidden items-center gap-1 md:flex absolute right-3 top-1/2 z-10 -translate-y-1/2">
-          <motion.button
+          <m.button
             type="button"
             whileTap={{ scale: 0.97 }}
             transition={IOS_SPRING}
@@ -251,8 +251,8 @@ export function MetricCarousel({ slides }: MetricCarouselProps) {
             className="liquid-glass-pill rounded-lg p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
-          </motion.button>
-          <motion.button
+          </m.button>
+          <m.button
             type="button"
             whileTap={{ scale: 0.97 }}
             transition={IOS_SPRING}
@@ -261,7 +261,7 @@ export function MetricCarousel({ slides }: MetricCarouselProps) {
             className="liquid-glass-pill rounded-lg p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
           >
             <ChevronRight className="h-3.5 w-3.5" />
-          </motion.button>
+          </m.button>
         </div>
       </div>
 
@@ -277,14 +277,14 @@ export function MetricCarousel({ slides }: MetricCarouselProps) {
               onClick={() => snapToIndex(idx)}
               className="flex items-center justify-center py-0.5 cursor-pointer"
             >
-              <motion.span
-                layout
+              <m.span
+                animate={{ width: isCurrent ? 16 : 6 }}
                 transition={DOT_SPRING}
                 className={cn(
                   "block h-1.5 rounded-full transition-colors",
                   isCurrent
-                    ? "w-4 bg-[var(--accent)]"
-                    : "w-1.5 bg-[var(--border-subtle)] hover:bg-[var(--text-muted)]"
+                    ? "bg-[var(--accent)]"
+                    : "bg-[var(--border-subtle)] hover:bg-[var(--text-muted)]"
                 )}
               />
             </button>

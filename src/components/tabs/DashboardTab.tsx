@@ -16,7 +16,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { toast } from "sonner";
 import {
   BatteryLow,
@@ -106,21 +106,28 @@ export function DashboardTab() {
     })
   );
 
-  // KPI calculations
-  const totalTasks = data.tasks.length;
-  const completedTasks = data.tasks.filter((t) => t.completed).length;
-  const completionPct =
-    totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+  // Memoized KPI calculations
+  const { totalTasks, completedTasks, completionPct } = useMemo(() => {
+    const total = data.tasks.length;
+    const completed = data.tasks.filter((t) => t.completed).length;
+    const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
+    return { totalTasks: total, completedTasks: completed, completionPct: pct };
+  }, [data.tasks]);
 
-  const activeInterviewsCount = data.jobs.filter(
-    (j) => j.status !== "Closed"
-  ).length;
-  const pendingDeliverablesCount = (data.workDeliverables ?? []).filter(
-    (d) => !d.completed
-  ).length;
-  const liveProductsCount = data.projects.filter(
-    (p) => p.status === "Live"
-  ).length;
+  const activeInterviewsCount = useMemo(
+    () => data.jobs.filter((j) => j.status !== "Closed").length,
+    [data.jobs]
+  );
+
+  const pendingDeliverablesCount = useMemo(
+    () => (data.workDeliverables ?? []).filter((d) => !d.completed).length,
+    [data.workDeliverables]
+  );
+
+  const liveProductsCount = useMemo(
+    () => data.projects.filter((p) => p.status === "Live").length,
+    [data.projects]
+  );
 
   const totalRevenueUsd = useMemo(
     () =>
@@ -132,9 +139,72 @@ export function DashboardTab() {
     [data.projects, data.salaryLogs]
   );
 
-  const secondaryCurrency = getSecondaryCurrency(
-    data.displayCurrency,
-    data.activeCurrencies
+  const secondaryCurrency = useMemo(
+    () => getSecondaryCurrency(data.displayCurrency, data.activeCurrencies),
+    [data.displayCurrency, data.activeCurrencies]
+  );
+
+  const carouselSlides = useMemo(
+    () => [
+      {
+        id: "interviews",
+        label:
+          data.employmentStatus === "Employed"
+            ? "Work Deliverables"
+            : "Active Interviews",
+        value:
+          data.employmentStatus === "Employed"
+            ? String(pendingDeliverablesCount)
+            : String(activeInterviewsCount),
+        subtitle:
+          data.employmentStatus === "Employed"
+            ? data.career?.company || "Day-job duties"
+            : data.employmentStatus,
+        ctaLabel: "Career",
+        icon: <Briefcase className="h-4 w-4 text-[var(--accent)]" />,
+        onNavigate: () => setActiveTab("real-work"),
+      },
+      {
+        id: "products",
+        label: "Products Live",
+        value: String(liveProductsCount),
+        subtitle: `${data.projects.length} total tracked`,
+        ctaLabel: "Projects",
+        icon: <Package className="h-4 w-4 text-[var(--accent)]" />,
+        onNavigate: () => setActiveTab("projects"),
+      },
+      {
+        id: "revenue",
+        label: "Total Revenue",
+        value: formatFromUsd(
+          totalRevenueUsd,
+          data.displayCurrency,
+          exchangeRates.rates
+        ),
+        secondaryValue: formatFromUsd(
+          totalRevenueUsd,
+          secondaryCurrency,
+          exchangeRates.rates
+        ),
+        ctaLabel: "Finance",
+        accentValue: true,
+        icon: <Wallet className="h-4 w-4 text-[var(--accent)]" />,
+        onNavigate: () => setActiveTab("finance"),
+      },
+    ],
+    [
+      activeInterviewsCount,
+      data.career?.company,
+      data.displayCurrency,
+      data.employmentStatus,
+      data.projects.length,
+      exchangeRates.rates,
+      liveProductsCount,
+      pendingDeliverablesCount,
+      secondaryCurrency,
+      setActiveTab,
+      totalRevenueUsd,
+    ]
   );
 
   // Low-Energy Mode shows up to 3 Low-Energy micro-tasks
@@ -307,7 +377,7 @@ export function DashboardTab() {
       {/* Metric Carousel smoothly hides during Low-Energy Mode */}
       <AnimatePresence initial={false}>
         {!data.lowEnergyMode ? (
-          <motion.div
+          <m.div
             key="dashboard-metric-carousel-wrap"
             data-testid="dashboard-metric-carousel-wrap"
             initial={{ height: 0, opacity: 0, scale: 0.96 }}
@@ -316,56 +386,8 @@ export function DashboardTab() {
             transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden"
           >
-            <MetricCarousel
-              slides={[
-                {
-                  id: "interviews",
-                  label:
-                    data.employmentStatus === "Employed"
-                      ? "Work Deliverables"
-                      : "Active Interviews",
-                  value:
-                    data.employmentStatus === "Employed"
-                      ? String(pendingDeliverablesCount)
-                      : String(activeInterviewsCount),
-                  subtitle:
-                    data.employmentStatus === "Employed"
-                      ? data.career?.company || "Day-job duties"
-                      : data.employmentStatus,
-                  ctaLabel: "Career",
-                  icon: <Briefcase className="h-4 w-4 text-[var(--accent)]" />,
-                  onNavigate: () => setActiveTab("real-work"),
-                },
-                {
-                  id: "products",
-                  label: "Products Live",
-                  value: String(liveProductsCount),
-                  subtitle: `${data.projects.length} total tracked`,
-                  ctaLabel: "Projects",
-                  icon: <Package className="h-4 w-4 text-[var(--accent)]" />,
-                  onNavigate: () => setActiveTab("projects"),
-                },
-                {
-                  id: "revenue",
-                  label: "Total Revenue",
-                  value: formatFromUsd(
-                    totalRevenueUsd,
-                    data.displayCurrency,
-                    exchangeRates.rates
-                  ),
-                  secondaryValue: formatFromUsd(
-                    totalRevenueUsd,
-                    secondaryCurrency,
-                    exchangeRates.rates
-                  ),
-                  ctaLabel: "Finance",
-                  accentValue: true,
-                  icon: <Wallet className="h-4 w-4 text-[var(--accent)]" />,
-                  onNavigate: () => setActiveTab("finance"),
-                },
-              ]}
-            />
-          </motion.div>
+            <MetricCarousel slides={carouselSlides} />
+          </m.div>
         ) : null}
       </AnimatePresence>
 
@@ -462,7 +484,7 @@ export function DashboardTab() {
 
             <AnimatePresence initial={false}>
               {scheduleOpen ? (
-                <motion.div
+                <m.div
                   initial={{ height: 0, opacity: 0 }}
                   animate={{ height: "auto", opacity: 1 }}
                   exit={{ height: 0, opacity: 0 }}
@@ -530,7 +552,7 @@ export function DashboardTab() {
                       </DndContext>
                     )}
                   </div>
-                </motion.div>
+                </m.div>
               ) : null}
             </AnimatePresence>
           </Card>
@@ -576,7 +598,7 @@ export function DashboardTab() {
                         )}
                       >
                         {active ? (
-                          <motion.span
+                          <m.span
                             layoutId="dashboard-task-filter"
                             transition={{
                               type: "spring",
@@ -595,7 +617,7 @@ export function DashboardTab() {
 
               <AnimatePresence initial={false}>
                 {checklistOpen ? (
-                  <motion.div
+                  <m.div
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: "auto", opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
@@ -648,7 +670,7 @@ export function DashboardTab() {
                         </DndContext>
                       )}
                     </div>
-                  </motion.div>
+                  </m.div>
                 ) : null}
               </AnimatePresence>
             </Card>
@@ -761,7 +783,7 @@ export function DashboardTab() {
 
 function TaskCheckbox({ checked }: { checked: boolean }) {
   return (
-    <motion.span
+    <m.span
       animate={{ scale: checked ? [1, 1.18, 1] : 1 }}
       whileTap={{ scale: 0.9 }}
       transition={IOS_SPRING}
@@ -773,15 +795,15 @@ function TaskCheckbox({ checked }: { checked: boolean }) {
       )}
     >
       {checked ? (
-        <motion.span
+        <m.span
           initial={{ scale: 0.5, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ type: "spring", stiffness: 520, damping: 24 }}
         >
           <Check className="h-3 w-3" />
-        </motion.span>
+        </m.span>
       ) : null}
-    </motion.span>
+    </m.span>
   );
 }
 

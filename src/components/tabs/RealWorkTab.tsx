@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { toast } from "sonner";
 import {
   Archive,
@@ -354,7 +354,7 @@ export function RealWorkTab() {
                     )}
                   >
                     {active ? (
-                      <motion.span
+                      <m.span
                         layoutId="employment-status-pill"
                         transition={{
                           type: "spring",
@@ -399,7 +399,7 @@ export function RealWorkTab() {
 
       <AnimatePresence mode="wait">
         {isEmployed ? (
-          <motion.div
+          <m.div
             key="employed-workspace"
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
@@ -605,16 +605,15 @@ export function RealWorkTab() {
                     <div className="space-y-1.5">
                       <AnimatePresence initial={false}>
                         {deliverables.map((item) => (
-                          <motion.div
+                          <m.div
                             key={item.id}
-                            layout
                             initial={{ opacity: 0, y: -4 }}
                             animate={{ opacity: 1, y: 0 }}
                             exit={{ opacity: 0, scale: 0.97 }}
                             transition={IOS_SPRING}
                             className="group flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 transition-colors hover:bg-[var(--bg-surface)]"
                           >
-                            <motion.button
+                            <m.button
                               type="button"
                               whileTap={{ scale: 0.98 }}
                               transition={IOS_SPRING}
@@ -622,7 +621,7 @@ export function RealWorkTab() {
                               aria-pressed={item.completed}
                               className="flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer"
                             >
-                              <motion.span
+                              <m.span
                                 whileTap={{ scale: 0.9 }}
                                 transition={IOS_SPRING}
                                 className={cn(
@@ -635,7 +634,7 @@ export function RealWorkTab() {
                                 {item.completed ? (
                                   <Check className="h-2.5 w-2.5 stroke-[3]" />
                                 ) : null}
-                              </motion.span>
+                              </m.span>
                               <div className="min-w-0 flex-1">
                                 <p
                                   className={cn(
@@ -652,7 +651,7 @@ export function RealWorkTab() {
                                   </span>
                                 ) : null}
                               </div>
-                            </motion.button>
+                            </m.button>
 
                             <button
                               type="button"
@@ -662,7 +661,7 @@ export function RealWorkTab() {
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
-                          </motion.div>
+                          </m.div>
                         ))}
                       </AnimatePresence>
                     </div>
@@ -715,9 +714,8 @@ export function RealWorkTab() {
                     <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
                       <AnimatePresence initial={false}>
                         {careerWins.map((win) => (
-                          <motion.div
+                          <m.div
                             key={win.id}
-                            layout
                             initial={{ opacity: 0, y: -4 }}
                             animate={{ opacity: 1, y: 0 }}
                             exit={{ opacity: 0, scale: 0.97 }}
@@ -741,7 +739,7 @@ export function RealWorkTab() {
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
-                          </motion.div>
+                          </m.div>
                         ))}
                       </AnimatePresence>
                     </div>
@@ -782,7 +780,7 @@ export function RealWorkTab() {
 
               <AnimatePresence initial={false}>
                 {archivedOpen ? (
-                  <motion.div
+                  <m.div
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: "auto", opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
@@ -810,13 +808,13 @@ export function RealWorkTab() {
                         </div>
                       )}
                     </div>
-                  </motion.div>
+                  </m.div>
                 ) : null}
               </AnimatePresence>
             </Card>
-          </motion.div>
+          </m.div>
         ) : (
-          <motion.div
+          <m.div
             key="interviewing-pipeline"
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
@@ -861,7 +859,7 @@ export function RealWorkTab() {
                     )}
                   >
                     {active ? (
-                      <motion.span
+                      <m.span
                         layoutId="real-work-stage-filter"
                         transition={{
                           type: "spring",
@@ -912,7 +910,7 @@ export function RealWorkTab() {
                 ))}
               </div>
             )}
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
 

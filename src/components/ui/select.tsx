@@ -1,6 +1,6 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { Check, ChevronDown, Lock } from "lucide-react";
 import { IOS_SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -261,7 +261,7 @@ export const GlassSelect = React.forwardRef<HTMLButtonElement, GlassSelectProps>
                   }}
                   className="pointer-events-auto"
                 >
-                  <motion.div
+                  <m.div
                     ref={menuRef}
                     id={listboxId}
                     role="listbox"
@@ -319,7 +319,7 @@ export const GlassSelect = React.forwardRef<HTMLButtonElement, GlassSelectProps>
                         </button>
                       );
                     })}
-                  </motion.div>
+                  </m.div>
                 </div>
               ) : null}
             </AnimatePresence>,

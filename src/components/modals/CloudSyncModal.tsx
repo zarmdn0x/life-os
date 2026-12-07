@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { toast } from "sonner";
 import { Drawer } from "vaul";
 import {
@@ -192,7 +192,7 @@ export function CloudSyncModal({
     setStatusFeedback({
       type: "success",
       text: isCloudSyncConfigured(saved)
-        ? "Saved — auto-sync active."
+        ? "Saved. Auto-sync is on."
         : "Saved to this browser.",
     });
   };
@@ -228,7 +228,7 @@ export function CloudSyncModal({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `life-os-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = "solace-backup.json";
     a.click();
     URL.revokeObjectURL(url);
     toast.success("Backup downloaded");
@@ -320,7 +320,7 @@ export function CloudSyncModal({
           <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4">
             <AnimatePresence mode="wait" initial={false}>
               {drawerView === "profile" ? (
-                <motion.div
+                <m.div
                   key="drawer-view-profile"
                   initial={{ opacity: 0, x: -10 }}
                   animate={{ opacity: 1, x: 0 }}
@@ -375,7 +375,7 @@ export function CloudSyncModal({
 
                     <AnimatePresence initial={false}>
                       {editingProfile ? (
-                        <motion.div
+                        <m.div
                           initial={{ height: 0, opacity: 0 }}
                           animate={{ height: "auto", opacity: 1 }}
                           exit={{ height: 0, opacity: 0 }}
@@ -424,13 +424,13 @@ export function CloudSyncModal({
                               />
                             </div>
                           </div>
-                        </motion.div>
+                        </m.div>
                       ) : null}
                     </AnimatePresence>
                   </div>
 
                   {/* Clean iOS-Style Settings Navigation Row */}
-                  <motion.button
+                  <m.button
                     type="button"
                     whileTap={{ scale: 0.985 }}
                     transition={IOS_SPRING}
@@ -452,10 +452,10 @@ export function CloudSyncModal({
                       </div>
                     </div>
                     <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
-                  </motion.button>
-                </motion.div>
+                  </m.button>
+                </m.div>
               ) : (
-                <motion.div
+                <m.div
                   key="drawer-view-settings"
                   initial={{ opacity: 0, x: 12 }}
                   animate={{ opacity: 1, x: 0 }}
@@ -680,7 +680,7 @@ export function CloudSyncModal({
                           opt.code
                         );
                         return (
-                          <motion.button
+                          <m.button
                             key={opt.code}
                             type="button"
                             whileTap={{ scale: 0.96 }}
@@ -701,7 +701,7 @@ export function CloudSyncModal({
                             {selected ? (
                               <Check className="h-3 w-3 shrink-0" />
                             ) : null}
-                          </motion.button>
+                          </m.button>
                         );
                       })}
                     </div>
@@ -973,7 +973,7 @@ export function CloudSyncModal({
                       </Button>
                     </div>
                   </div>
-                </motion.div>
+                </m.div>
               )}
             </AnimatePresence>
           </div>

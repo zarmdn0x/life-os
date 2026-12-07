@@ -7,7 +7,7 @@ import React, {
 } from "react";
 import {
   AnimatePresence,
-  motion,
+  m,
   useMotionValue,
   useSpring,
   useTransform,
@@ -91,6 +91,14 @@ export function MobileGlassDock({
   const previewIdxRef = useRef<number | null>(null);
   const initializedRef = useRef(false);
   const activeIdxRef = useRef(0);
+  const dockHiddenRef = useRef(false);
+
+  const setDockHiddenIfChanged = useCallback((next: boolean) => {
+    if (dockHiddenRef.current !== next) {
+      dockHiddenRef.current = next;
+      setDockHidden(next);
+    }
+  }, []);
 
   const activeIdx = items.findIndex((item) => item.id === activeTab);
   activeIdxRef.current = activeIdx;
@@ -194,21 +202,23 @@ export function MobileGlassDock({
 
   // Show dock immediately when switching tabs
   useEffect(() => {
-    setDockHidden(false);
-  }, [activeTab]);
+    setDockHiddenIfChanged(false);
+  }, [activeTab, setDockHiddenIfChanged]);
 
-  // Smooth iOS-style auto-hide on vertical scroll
+  // Smooth iOS-style auto-hide on vertical scroll (rAF-throttled, zero redundant state updates)
   useEffect(() => {
     let lastY = window.scrollY;
     let accum = 0;
+    let rafId: number | null = null;
 
-    const handleScroll = () => {
+    const updateDockOnFrame = () => {
+      rafId = null;
       const y = window.scrollY;
       const delta = y - lastY;
       lastY = y;
 
       if (isScrubbingRef.current) {
-        setDockHidden(false);
+        setDockHiddenIfChanged(false);
         accum = 0;
         return;
       }
@@ -216,7 +226,7 @@ export function MobileGlassDock({
       const maxScroll =
         document.documentElement.scrollHeight - window.innerHeight;
       if (y <= 16 || (maxScroll > 32 && y >= maxScroll - 24)) {
-        setDockHidden(false);
+        setDockHiddenIfChanged(false);
         accum = 0;
         return;
       }
@@ -228,15 +238,25 @@ export function MobileGlassDock({
       }
 
       if (accum > 24) {
-        setDockHidden(true);
+        setDockHiddenIfChanged(true);
       } else if (accum < -12) {
-        setDockHidden(false);
+        setDockHiddenIfChanged(false);
       }
     };
 
+    const handleScroll = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(updateDockOnFrame);
+    };
+
     window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
+  }, [setDockHiddenIfChanged]);
 
   // Zero DOM reads during pointermove — reads strictly from cached metricsRef & trackRectRef
   const computeFromCachedGeometry = (clientX: number) => {
@@ -361,7 +381,7 @@ export function MobileGlassDock({
   const showLens = (isScrubbing || activeIdx >= 0) && hasMetrics;
 
   return (
-    <motion.div
+    <m.div
       data-testid="mobile-glass-dock-wrapper"
       data-hidden={dockHidden ? "true" : "false"}
       animate={{
@@ -423,7 +443,7 @@ export function MobileGlassDock({
           {/* Convex Edge-Refracting Liquid Glass Lens (hidden on non-dock tabs like Finance) */}
           <AnimatePresence>
             {showLens ? (
-              <motion.div
+              <m.div
                 key="dock-glass-lens"
                 aria-hidden="true"
                 data-testid="liquid-glass-lens"
@@ -450,7 +470,7 @@ export function MobileGlassDock({
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-x-2.5 top-[2px] h-[44%] rounded-full bg-gradient-to-b from-white/60 to-transparent dark:from-white/30"
                 />
-              </motion.div>
+              </m.div>
             ) : null}
           </AnimatePresence>
 
@@ -482,7 +502,7 @@ export function MobileGlassDock({
                     : "font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                 )}
               >
-                <motion.span
+                <m.span
                   data-testid={`dock-tab-content-${item.id}`}
                   animate={{
                     scale: isHighlighted ? (isScrubbing ? 1.12 : 1.06) : 1,
@@ -498,12 +518,12 @@ export function MobileGlassDock({
                   <span className="max-w-full whitespace-nowrap px-0.5 leading-tight">
                     {item.shortLabel}
                   </span>
-                </motion.span>
+                </m.span>
               </button>
             );
           })}
         </div>
       </nav>
-    </motion.div>
+    </m.div>
   );
 }

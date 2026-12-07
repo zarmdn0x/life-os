@@ -462,7 +462,7 @@ export function createSampleData(): LifeOSData {
       {
         id: "exp_1",
         date: offsetMonthsIso(-2, 8),
-        title: "Domain Renewal (lifeos.studio)",
+        title: "Domain Renewal (solace.studio)",
         category: "Infrastructure",
         amountUsd: 18,
       },

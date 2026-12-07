@@ -3,6 +3,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -504,6 +505,18 @@ export function LifeOSProvider({ children }: { children: React.ReactNode }) {
   const syncInFlightRef = useRef(false);
   const queuedAutoPushRef = useRef(false);
 
+  const storageDebounceRef = useRef<number | null>(null);
+  const hasPendingStorageWriteRef = useRef(false);
+
+  const flushDataToStorage = useCallback((snapshot: LifeOSData) => {
+    try {
+      localStorage.setItem(DATA_STORAGE_KEY, JSON.stringify(snapshot));
+      hasPendingStorageWriteRef.current = false;
+    } catch {
+      // ignore storage quota errors
+    }
+  }, []);
+
   latestDataRef.current = data;
   latestCloudConfigRef.current = cloudConfig;
 
@@ -515,22 +528,63 @@ export function LifeOSProvider({ children }: { children: React.ReactNode }) {
       if (washTimeoutRef.current !== null) {
         window.clearTimeout(washTimeoutRef.current);
       }
+      if (storageDebounceRef.current !== null) {
+        window.clearTimeout(storageDebounceRef.current);
+        storageDebounceRef.current = null;
+      }
+      if (hasPendingStorageWriteRef.current) {
+        flushDataToStorage(latestDataRef.current);
+      }
     };
-  }, []);
+  }, [flushDataToStorage]);
+
+  useEffect(() => {
+    const flushIfPending = () => {
+      if (!hasPendingStorageWriteRef.current) return;
+      if (storageDebounceRef.current !== null) {
+        window.clearTimeout(storageDebounceRef.current);
+        storageDebounceRef.current = null;
+      }
+      flushDataToStorage(latestDataRef.current);
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        flushIfPending();
+      }
+    };
+
+    window.addEventListener("beforeunload", flushIfPending);
+    window.addEventListener("pagehide", flushIfPending);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      window.removeEventListener("beforeunload", flushIfPending);
+      window.removeEventListener("pagehide", flushIfPending);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [flushDataToStorage]);
 
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.lowEnergy = data.lowEnergyMode ? "true" : "false";
   }, [data.lowEnergyMode]);
 
-  // Persist data on every change
+  // Persist data with a 300ms debounce so rapid typing/drags avoid synchronous JSON stringify thrashing
+  const isInitialStorageRenderRef = useRef(true);
   useEffect(() => {
-    try {
-      localStorage.setItem(DATA_STORAGE_KEY, JSON.stringify(data));
-    } catch {
-      // ignore storage quota errors
+    if (isInitialStorageRenderRef.current) {
+      isInitialStorageRenderRef.current = false;
+      return;
     }
-  }, [data]);
+    hasPendingStorageWriteRef.current = true;
+    if (storageDebounceRef.current !== null) {
+      window.clearTimeout(storageDebounceRef.current);
+    }
+    storageDebounceRef.current = window.setTimeout(() => {
+      storageDebounceRef.current = null;
+      flushDataToStorage(data);
+    }, 300);
+  }, [data, flushDataToStorage]);
 
   // Sync theme attribute, dark class, and meta theme-color with document root
   useEffect(() => {
@@ -2228,105 +2282,204 @@ export function LifeOSProvider({ children }: { children: React.ReactNode }) {
     [applyRemoteData, persistCloudResult]
   );
 
-  const value: LifeOSContextValue = {
-    data,
-    activeTab,
-    setActiveTab,
-    theme,
-    setTheme,
-    cycleTheme,
-    toggleTheme,
-    quickAddTaskOpen,
-    setQuickAddTaskOpen,
-    updateProfile,
-    addCategory,
-    updateCategory,
-    deleteCategory,
-    restoreCategory,
-    setLowEnergyMode,
-    setEmploymentStatus,
-    toggleActiveCurrency,
-    setActiveCurrencies,
-    setDisplayCurrency,
-    exchangeRates,
-    isRefreshingRates,
-    refreshExchangeRates,
-    setManualExchangeRate,
-    setIdrExchangeRate,
-    setMonthlyBudgetUsd,
-    addTask,
-    toggleTask,
-    deleteTask,
-    restoreTask,
-    reorderTasks,
-    addTimeBlock,
-    updateTimeBlock,
-    deleteTimeBlock,
-    restoreTimeBlock,
-    reorderTimeBlocks,
-    addJob,
-    updateJob,
-    deleteJob,
-    restoreJob,
-    updateCareerRole,
-    addWorkDeliverable,
-    toggleWorkDeliverable,
-    deleteWorkDeliverable,
-    restoreWorkDeliverable,
-    addCareerWin,
-    deleteCareerWin,
-    restoreCareerWin,
-    logMonthlySalary,
-    deleteSalaryLog,
-    restoreSalaryLog,
-    updateSprint,
-    addContentItem,
-    updateContentItem,
-    deleteContentItem,
-    restoreContentItem,
-    addBrainDump,
-    deleteBrainDump,
-    restoreBrainDump,
-    convertDumpToTask,
-    convertDumpToVibeLab,
-    addWin,
-    deleteWin,
-    restoreWin,
-    addProject,
-    updateProject,
-    deleteProject,
-    restoreProject,
-    addProjectSale,
-    toggleSalePayout,
-    deleteProjectSale,
-    restoreProjectSale,
-    addVibeExperiment,
-    updateVibeExperiment,
-    deleteVibeExperiment,
-    restoreVibeExperiment,
-    addVibeMilestone,
-    toggleVibeMilestone,
-    deleteVibeMilestone,
-    restoreVibeMilestone,
-    addVibeDevlog,
-    deleteVibeDevlog,
-    restoreVibeDevlog,
-    promoteVibeToProject,
-    addExpense,
-    deleteExpense,
-    restoreExpense,
-    addQuickLink,
-    deleteQuickLink,
-    restoreQuickLink,
-    resetToSampleData,
-    clearAllData,
-    replaceAllData,
-    cloudConfig,
-    cloudSyncStatus,
-    cloudSyncMessage,
-    updateCloudConfig,
-    triggerManualSync,
-  };
+  const value = useMemo<LifeOSContextValue>(
+    () => ({
+      data,
+      activeTab,
+      setActiveTab,
+      theme,
+      setTheme,
+      cycleTheme,
+      toggleTheme,
+      quickAddTaskOpen,
+      setQuickAddTaskOpen,
+      updateProfile,
+      addCategory,
+      updateCategory,
+      deleteCategory,
+      restoreCategory,
+      setLowEnergyMode,
+      setEmploymentStatus,
+      toggleActiveCurrency,
+      setActiveCurrencies,
+      setDisplayCurrency,
+      exchangeRates,
+      isRefreshingRates,
+      refreshExchangeRates,
+      setManualExchangeRate,
+      setIdrExchangeRate,
+      setMonthlyBudgetUsd,
+      addTask,
+      toggleTask,
+      deleteTask,
+      restoreTask,
+      reorderTasks,
+      addTimeBlock,
+      updateTimeBlock,
+      deleteTimeBlock,
+      restoreTimeBlock,
+      reorderTimeBlocks,
+      addJob,
+      updateJob,
+      deleteJob,
+      restoreJob,
+      updateCareerRole,
+      addWorkDeliverable,
+      toggleWorkDeliverable,
+      deleteWorkDeliverable,
+      restoreWorkDeliverable,
+      addCareerWin,
+      deleteCareerWin,
+      restoreCareerWin,
+      logMonthlySalary,
+      deleteSalaryLog,
+      restoreSalaryLog,
+      updateSprint,
+      addContentItem,
+      updateContentItem,
+      deleteContentItem,
+      restoreContentItem,
+      addBrainDump,
+      deleteBrainDump,
+      restoreBrainDump,
+      convertDumpToTask,
+      convertDumpToVibeLab,
+      addWin,
+      deleteWin,
+      restoreWin,
+      addProject,
+      updateProject,
+      deleteProject,
+      restoreProject,
+      addProjectSale,
+      toggleSalePayout,
+      deleteProjectSale,
+      restoreProjectSale,
+      addVibeExperiment,
+      updateVibeExperiment,
+      deleteVibeExperiment,
+      restoreVibeExperiment,
+      addVibeMilestone,
+      toggleVibeMilestone,
+      deleteVibeMilestone,
+      restoreVibeMilestone,
+      addVibeDevlog,
+      deleteVibeDevlog,
+      restoreVibeDevlog,
+      promoteVibeToProject,
+      addExpense,
+      deleteExpense,
+      restoreExpense,
+      addQuickLink,
+      deleteQuickLink,
+      restoreQuickLink,
+      resetToSampleData,
+      clearAllData,
+      replaceAllData,
+      cloudConfig,
+      cloudSyncStatus,
+      cloudSyncMessage,
+      updateCloudConfig,
+      triggerManualSync,
+    }),
+    [
+      data,
+      activeTab,
+      theme,
+      setTheme,
+      cycleTheme,
+      toggleTheme,
+      quickAddTaskOpen,
+      updateProfile,
+      addCategory,
+      updateCategory,
+      deleteCategory,
+      restoreCategory,
+      setLowEnergyMode,
+      setEmploymentStatus,
+      toggleActiveCurrency,
+      setActiveCurrencies,
+      setDisplayCurrency,
+      exchangeRates,
+      isRefreshingRates,
+      refreshExchangeRates,
+      setManualExchangeRate,
+      setIdrExchangeRate,
+      setMonthlyBudgetUsd,
+      addTask,
+      toggleTask,
+      deleteTask,
+      restoreTask,
+      reorderTasks,
+      addTimeBlock,
+      updateTimeBlock,
+      deleteTimeBlock,
+      restoreTimeBlock,
+      reorderTimeBlocks,
+      addJob,
+      updateJob,
+      deleteJob,
+      restoreJob,
+      updateCareerRole,
+      addWorkDeliverable,
+      toggleWorkDeliverable,
+      deleteWorkDeliverable,
+      restoreWorkDeliverable,
+      addCareerWin,
+      deleteCareerWin,
+      restoreCareerWin,
+      logMonthlySalary,
+      deleteSalaryLog,
+      restoreSalaryLog,
+      updateSprint,
+      addContentItem,
+      updateContentItem,
+      deleteContentItem,
+      restoreContentItem,
+      addBrainDump,
+      deleteBrainDump,
+      restoreBrainDump,
+      convertDumpToTask,
+      convertDumpToVibeLab,
+      addWin,
+      deleteWin,
+      restoreWin,
+      addProject,
+      updateProject,
+      deleteProject,
+      restoreProject,
+      addProjectSale,
+      toggleSalePayout,
+      deleteProjectSale,
+      restoreProjectSale,
+      addVibeExperiment,
+      updateVibeExperiment,
+      deleteVibeExperiment,
+      restoreVibeExperiment,
+      addVibeMilestone,
+      toggleVibeMilestone,
+      deleteVibeMilestone,
+      restoreVibeMilestone,
+      addVibeDevlog,
+      deleteVibeDevlog,
+      restoreVibeDevlog,
+      promoteVibeToProject,
+      addExpense,
+      deleteExpense,
+      restoreExpense,
+      addQuickLink,
+      deleteQuickLink,
+      restoreQuickLink,
+      resetToSampleData,
+      clearAllData,
+      replaceAllData,
+      cloudConfig,
+      cloudSyncStatus,
+      cloudSyncMessage,
+      updateCloudConfig,
+      triggerManualSync,
+    ]
+  );
 
   return (
     <LifeOSContext.Provider value={value}>

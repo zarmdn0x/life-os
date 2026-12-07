@@ -1,25 +1,84 @@
-import { useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
+import { LazyMotion } from "framer-motion";
 import { Toaster } from "sonner";
 import { LifeOSProvider, useLifeOS } from "@/context/LifeOSContext";
+import { ONBOARDING_STORAGE_KEY } from "@/lib/constants";
 import { AppShell } from "@/components/layout/AppShell";
-import { CloudSyncModal } from "@/components/modals/CloudSyncModal";
-import { CommandMenu } from "@/components/modals/CommandMenu";
-import {
-  ONBOARDING_STORAGE_KEY,
-  OnboardingModal,
-} from "@/components/modals/OnboardingModal";
-import { QuickAddTaskModal } from "@/components/modals/QuickAddTaskModal";
 import { DashboardTab } from "@/components/tabs/DashboardTab";
-import { RealWorkTab } from "@/components/tabs/RealWorkTab";
-import { SprintTab } from "@/components/tabs/SprintTab";
-import { ProjectsTab } from "@/components/tabs/ProjectsTab";
-import { VibeLabTab } from "@/components/tabs/VibeLabTab";
-import { FinanceTab } from "@/components/tabs/FinanceTab";
+
+const loadMotionFeatures = () =>
+  import("@/lib/motion-features").then((mod) => mod.default);
+
+const RealWorkTab = lazy(() =>
+  import("@/components/tabs/RealWorkTab").then((mod) => ({
+    default: mod.RealWorkTab,
+  }))
+);
+const SprintTab = lazy(() =>
+  import("@/components/tabs/SprintTab").then((mod) => ({
+    default: mod.SprintTab,
+  }))
+);
+const ProjectsTab = lazy(() =>
+  import("@/components/tabs/ProjectsTab").then((mod) => ({
+    default: mod.ProjectsTab,
+  }))
+);
+const VibeLabTab = lazy(() =>
+  import("@/components/tabs/VibeLabTab").then((mod) => ({
+    default: mod.VibeLabTab,
+  }))
+);
+const FinanceTab = lazy(() =>
+  import("@/components/tabs/FinanceTab").then((mod) => ({
+    default: mod.FinanceTab,
+  }))
+);
+
+const CloudSyncModal = lazy(() =>
+  import("@/components/modals/CloudSyncModal").then((mod) => ({
+    default: mod.CloudSyncModal,
+  }))
+);
+const CommandMenu = lazy(() =>
+  import("@/components/modals/CommandMenu").then((mod) => ({
+    default: mod.CommandMenu,
+  }))
+);
+const OnboardingModal = lazy(() =>
+  import("@/components/modals/OnboardingModal").then((mod) => ({
+    default: mod.OnboardingModal,
+  }))
+);
+const QuickAddTaskModal = lazy(() =>
+  import("@/components/modals/QuickAddTaskModal").then((mod) => ({
+    default: mod.QuickAddTaskModal,
+  }))
+);
+
+function TabFallback() {
+  return (
+    <div
+      aria-hidden="true"
+      className="space-y-3.5 animate-pulse"
+    >
+      <div className="liquid-glass-card h-28 rounded-3xl" />
+      <div className="grid gap-3.5 md:grid-cols-2">
+        <div className="liquid-glass-card h-44 rounded-3xl" />
+        <div className="liquid-glass-card h-44 rounded-3xl" />
+      </div>
+    </div>
+  );
+}
 
 function LifeOSWorkspace() {
-  const { activeTab, theme } = useLifeOS();
+  const { activeTab, theme, quickAddTaskOpen } = useLifeOS();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsMounted, setSettingsMounted] = useState(false);
+
   const [commandOpen, setCommandOpen] = useState(false);
+  const [commandMounted, setCommandMounted] = useState(false);
+
   const [onboardingOpen, setOnboardingOpen] = useState<boolean>(() => {
     try {
       return !localStorage.getItem(ONBOARDING_STORAGE_KEY);
@@ -27,33 +86,88 @@ function LifeOSWorkspace() {
       return false;
     }
   });
+  const [onboardingMounted, setOnboardingMounted] = useState(onboardingOpen);
+  const [quickAddMounted, setQuickAddMounted] = useState(false);
+
+  useEffect(() => {
+    if (quickAddTaskOpen) {
+      setQuickAddMounted(true);
+    }
+  }, [quickAddTaskOpen]);
+
+  // Global Ctrl+K / Cmd+K shortcut lives here so CommandMenu chunk loads on demand
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCommandMounted(true);
+        setCommandOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const handleOpenSettings = () => {
+    setSettingsMounted(true);
+    setSettingsOpen(true);
+  };
+
+  const handleOpenTutorial = () => {
+    setOnboardingMounted(true);
+    setOnboardingOpen(true);
+  };
 
   return (
     <>
-      <AppShell onOpenSettings={() => setSettingsOpen(true)}>
-        {activeTab === "dashboard" ? <DashboardTab /> : null}
-        {activeTab === "real-work" ? <RealWorkTab /> : null}
-        {activeTab === "sprint" ? <SprintTab /> : null}
-        {activeTab === "projects" ? <ProjectsTab /> : null}
-        {activeTab === "vibe-lab" ? <VibeLabTab /> : null}
-        {activeTab === "finance" ? <FinanceTab /> : null}
+      <AppShell onOpenSettings={handleOpenSettings}>
+        {activeTab === "dashboard" ? (
+          <DashboardTab />
+        ) : (
+          <Suspense fallback={<TabFallback />}>
+            {activeTab === "real-work" ? <RealWorkTab /> : null}
+            {activeTab === "sprint" ? <SprintTab /> : null}
+            {activeTab === "projects" ? <ProjectsTab /> : null}
+            {activeTab === "vibe-lab" ? <VibeLabTab /> : null}
+            {activeTab === "finance" ? <FinanceTab /> : null}
+          </Suspense>
+        )}
       </AppShell>
 
-      <QuickAddTaskModal />
-      <CommandMenu
-        open={commandOpen}
-        onOpenChange={setCommandOpen}
-        onOpenSettings={() => setSettingsOpen(true)}
-      />
-      <CloudSyncModal
-        open={settingsOpen}
-        onOpenChange={setSettingsOpen}
-        onOpenTutorial={() => setOnboardingOpen(true)}
-      />
-      <OnboardingModal
-        open={onboardingOpen}
-        onOpenChange={setOnboardingOpen}
-      />
+      {quickAddMounted ? (
+        <Suspense fallback={null}>
+          <QuickAddTaskModal />
+        </Suspense>
+      ) : null}
+
+      {commandMounted ? (
+        <Suspense fallback={null}>
+          <CommandMenu
+            open={commandOpen}
+            onOpenChange={setCommandOpen}
+            onOpenSettings={handleOpenSettings}
+          />
+        </Suspense>
+      ) : null}
+
+      {settingsMounted ? (
+        <Suspense fallback={null}>
+          <CloudSyncModal
+            open={settingsOpen}
+            onOpenChange={setSettingsOpen}
+            onOpenTutorial={handleOpenTutorial}
+          />
+        </Suspense>
+      ) : null}
+
+      {onboardingMounted ? (
+        <Suspense fallback={null}>
+          <OnboardingModal
+            open={onboardingOpen}
+            onOpenChange={setOnboardingOpen}
+          />
+        </Suspense>
+      ) : null}
 
       <Toaster
         position="top-center"
@@ -87,9 +201,11 @@ function LifeOSWorkspace() {
 
 export function App() {
   return (
-    <LifeOSProvider>
-      <LifeOSWorkspace />
-    </LifeOSProvider>
+    <LazyMotion features={loadMotionFeatures} strict>
+      <LifeOSProvider>
+        <LifeOSWorkspace />
+      </LifeOSProvider>
+    </LazyMotion>
   );
 }
 

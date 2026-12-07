@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { Suspense, lazy, useMemo, useState } from "react";
+import { AnimatePresence, m } from "framer-motion";
 import { toast } from "sonner";
 import { ChevronRight, Pencil, Trash2 } from "lucide-react";
 import {
@@ -36,7 +36,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ProjectDetailSheet } from "@/components/projects/ProjectDetailSheet";
+const ProjectDetailSheet = lazy(() =>
+  import("@/components/projects/ProjectDetailSheet").then((mod) => ({
+    default: mod.ProjectDetailSheet,
+  }))
+);
 
 const CATEGORY_SUGGESTIONS: string[] = [
   "Digital Product",
@@ -83,6 +87,7 @@ export function ProjectsTab() {
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
     null
   );
+  const [detailMounted, setDetailMounted] = useState(false);
 
   // Add/Edit modal state
   const [modalOpen, setModalOpen] = useState(false);
@@ -98,10 +103,26 @@ export function ProjectsTab() {
   const [liveDate, setLiveDate] = useState("");
   const [notes, setNotes] = useState("");
 
-  const secondaryCurrency = getSecondaryCurrency(
-    data.displayCurrency,
-    data.activeCurrencies
+  const secondaryCurrency = useMemo(
+    () => getSecondaryCurrency(data.displayCurrency, data.activeCurrencies),
+    [data.displayCurrency, data.activeCurrencies]
   );
+
+  const projectSalesMap = useMemo(() => {
+    const map = new Map<string, { totalUsd: number; balanceUsd: number }>();
+    for (const p of data.projects) {
+      let totalUsd = 0;
+      let balanceUsd = 0;
+      for (const s of p.sales) {
+        totalUsd += s.amountUsd;
+        if (s.payoutStatus === "Platform Balance") {
+          balanceUsd += s.amountUsd;
+        }
+      }
+      map.set(p.id, { totalUsd, balanceUsd });
+    }
+    return map;
+  }, [data.projects]);
 
   const filteredProjects = useMemo(() => {
     if (statusFilter === "All") {
@@ -219,7 +240,7 @@ export function ProjectsTab() {
                 )}
               >
                 {active ? (
-                  <motion.span
+                  <m.span
                     layoutId="projects-status-filter"
                     transition={{ type: "spring", stiffness: 420, damping: 32 }}
                     className="absolute inset-0 rounded-full bg-[var(--accent)]"
@@ -260,18 +281,15 @@ export function ProjectsTab() {
         <div className="grid gap-3 md:grid-cols-2">
           <AnimatePresence initial={false}>
             {filteredProjects.map((project) => {
-              const totalUsd = project.sales.reduce(
-                (sum, s) => sum + s.amountUsd,
-                0
-              );
-              const balanceUsd = project.sales
-                .filter((s) => s.payoutStatus === "Platform Balance")
-                .reduce((sum, s) => sum + s.amountUsd, 0);
+              const totals = projectSalesMap.get(project.id) ?? {
+                totalUsd: 0,
+                balanceUsd: 0,
+              };
+              const { totalUsd, balanceUsd } = totals;
 
               return (
-                <motion.div
+                <m.div
                   key={project.id}
-                  layout
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.97 }}
@@ -280,7 +298,10 @@ export function ProjectsTab() {
                   transition={IOS_SPRING}
                 >
                   <Card
-                    onClick={() => setSelectedProjectId(project.id)}
+                    onClick={() => {
+                      setDetailMounted(true);
+                      setSelectedProjectId(project.id);
+                    }}
                     className="group h-full cursor-pointer transition-colors hover:border-[var(--accent)]/50"
                   >
                 <CardContent className="space-y-3 p-4">
@@ -385,7 +406,7 @@ export function ProjectsTab() {
                   </div>
                 </CardContent>
               </Card>
-                </motion.div>
+                </m.div>
               );
             })}
           </AnimatePresence>
@@ -393,13 +414,17 @@ export function ProjectsTab() {
       )}
 
       {/* Slide-over Detail Drawer */}
-      <ProjectDetailSheet
-        project={selectedProject}
-        open={Boolean(selectedProject)}
-        onOpenChange={(open) => {
-          if (!open) setSelectedProjectId(null);
-        }}
-      />
+      {detailMounted ? (
+        <Suspense fallback={null}>
+          <ProjectDetailSheet
+            project={selectedProject}
+            open={Boolean(selectedProject)}
+            onOpenChange={(open) => {
+              if (!open) setSelectedProjectId(null);
+            }}
+          />
+        </Suspense>
+      ) : null}
 
       {/* Add / Edit Project Modal */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
@@ -442,7 +467,7 @@ export function ProjectsTab() {
                     const active =
                       category.trim().toLowerCase() === item.toLowerCase();
                     return (
-                      <motion.button
+                      <m.button
                         key={item}
                         type="button"
                         whileTap={{ scale: 0.96 }}
@@ -456,7 +481,7 @@ export function ProjectsTab() {
                         )}
                       >
                         {item}
-                      </motion.button>
+                      </m.button>
                     );
                   })}
                 </div>
@@ -477,7 +502,7 @@ export function ProjectsTab() {
                     const active =
                       platform.trim().toLowerCase() === item.toLowerCase();
                     return (
-                      <motion.button
+                      <m.button
                         key={item}
                         type="button"
                         whileTap={{ scale: 0.96 }}
@@ -491,7 +516,7 @@ export function ProjectsTab() {
                         )}
                       >
                         {item}
-                      </motion.button>
+                      </m.button>
                     );
                   })}
                 </div>

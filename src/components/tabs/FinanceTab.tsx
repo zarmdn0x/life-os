@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { toast } from "sonner";
 import {
   Bar,
@@ -98,20 +98,25 @@ export function FinanceTab() {
   const [showAnalytics, setShowAnalytics] = useState(false);
 
   const displayCurrencies = data.activeCurrencies;
-  const secondaryCurrency = getSecondaryCurrency(
-    data.displayCurrency,
-    data.activeCurrencies
+  const secondaryCurrency = useMemo(
+    () => getSecondaryCurrency(data.displayCurrency, data.activeCurrencies),
+    [data.displayCurrency, data.activeCurrencies]
   );
-  const rateDisplayCurrency =
-    data.displayCurrency === "USD" ? fallbackNonUsd : data.displayCurrency;
-  const displayZeroDec = isZeroDecimalCurrency(data.displayCurrency);
-  const currentRate = getRateForCurrency(
-    rateDisplayCurrency,
-    exchangeRates.rates
+  const rateDisplayCurrency = useMemo(
+    () =>
+      data.displayCurrency === "USD" ? fallbackNonUsd : data.displayCurrency,
+    [data.displayCurrency, fallbackNonUsd]
   );
-  const formattedRate = isZeroDecimalCurrency(rateDisplayCurrency)
-    ? Math.round(currentRate).toLocaleString()
-    : currentRate.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  const displayZeroDec = useMemo(
+    () => isZeroDecimalCurrency(data.displayCurrency),
+    [data.displayCurrency]
+  );
+  const formattedRate = useMemo(() => {
+    const rate = getRateForCurrency(rateDisplayCurrency, exchangeRates.rates);
+    return isZeroDecimalCurrency(rateDisplayCurrency)
+      ? Math.round(rate).toLocaleString()
+      : rate.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  }, [exchangeRates.rates, rateDisplayCurrency]);
 
   const financialSummary = useMemo(() => {
     let grossUsd = 0;
@@ -387,7 +392,7 @@ export function FinanceTab() {
                   )}
                 >
                   {active ? (
-                    <motion.span
+                    <m.span
                       layoutId="finance-currency-pill"
                       transition={{
                         type: "spring",
