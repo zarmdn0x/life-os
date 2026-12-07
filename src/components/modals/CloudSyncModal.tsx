@@ -275,7 +275,7 @@ export function CloudSyncModal({
       onOpenChange={onOpenChange}
     >
       <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 z-50 bg-[var(--overlay-bg)] backdrop-blur-[2px]" />
+        <Drawer.Overlay className="fixed inset-0 z-50 bg-[var(--overlay-bg)] md:backdrop-blur-[2px]" />
         <Drawer.Content
           onInteractOutside={(e) => {
             if (
@@ -997,7 +997,7 @@ export function CloudSyncModal({
                     aria-label={pill.fullName}
                     aria-pressed={selected}
                     className={cn(
-                      "flex items-center justify-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-medium transition-all cursor-pointer",
+                      "flex items-center justify-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer",
                       selected
                         ? "border-[var(--accent)] bg-[var(--accent-soft-bg)] text-[var(--accent-soft-text)] ring-1 ring-[var(--accent)]/40"
                         : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"

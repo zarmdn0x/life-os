@@ -190,7 +190,7 @@ export function LowEnergyLockedButton({
         }
         key={`locked-${wiggleTick}`}
         className={cn(
-          "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-3 text-xs font-medium text-[var(--accent-soft-text)] backdrop-blur-md transition-colors hover:bg-[var(--accent-soft-border)]/40 cursor-pointer",
+          "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] px-3 text-xs font-medium text-[var(--accent-soft-text)] md:backdrop-blur-md transition-colors hover:bg-[var(--accent-soft-border)]/40 cursor-pointer",
           className
         )}
       >

@@ -61,7 +61,7 @@ export const DialogContent = React.forwardRef<
   if (isMobile) {
     return (
       <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 z-50 bg-[var(--overlay-bg)] backdrop-blur-[2px]" />
+        <Drawer.Overlay className="fixed inset-0 z-50 bg-[var(--overlay-bg)]" />
         <Drawer.Content
           ref={ref}
           onInteractOutside={(e) => {

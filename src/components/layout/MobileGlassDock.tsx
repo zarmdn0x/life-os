@@ -15,6 +15,7 @@ import {
 } from "framer-motion";
 import { TabId } from "@/types/life-os";
 import { cn } from "@/lib/utils";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 export interface DockNavItem {
   id: TabId;
@@ -79,6 +80,9 @@ export function MobileGlassDock({
   const [isScrubbing, setIsScrubbing] = useState(false);
   const [previewIdx, setPreviewIdx] = useState<number | null>(null);
   const [dockHidden, setDockHidden] = useState(false);
+  const enableSvgDisplacement = useMediaQuery(
+    "(min-width: 769px) and (pointer: fine)"
+  );
 
   const isScrubbingRef = useRef(false);
   const startXRef = useRef(0);
@@ -367,37 +371,39 @@ export function MobileGlassDock({
       transition={SCROLL_HIDE_TRANSITION}
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:hidden"
     >
-      {/* Convex pill-edge optical displacement SVG filter for iOS 26 refraction */}
-      <svg
-        aria-hidden="true"
-        width="0"
-        height="0"
-        className="pointer-events-none absolute h-0 w-0 overflow-hidden"
-      >
-        <defs>
-          <filter
-            id="liquid-glass-lens"
-            x="0%"
-            y="0%"
-            width="100%"
-            height="100%"
-            colorInterpolationFilters="sRGB"
-          >
-            <feImage
-              href={CONVEX_PILL_DISPLACEMENT_URI}
-              preserveAspectRatio="none"
-              result="dispMap"
-            />
-            <feDisplacementMap
-              in="SourceGraphic"
-              in2="dispMap"
-              scale="18"
-              xChannelSelector="R"
-              yChannelSelector="G"
-            />
-          </filter>
-        </defs>
-      </svg>
+      {/* Convex pill-edge optical displacement SVG filter for iOS 26 refraction (desktop fine-pointer only) */}
+      {enableSvgDisplacement ? (
+        <svg
+          aria-hidden="true"
+          width="0"
+          height="0"
+          className="pointer-events-none absolute h-0 w-0 overflow-hidden"
+        >
+          <defs>
+            <filter
+              id="liquid-glass-lens"
+              x="0%"
+              y="0%"
+              width="100%"
+              height="100%"
+              colorInterpolationFilters="sRGB"
+            >
+              <feImage
+                href={CONVEX_PILL_DISPLACEMENT_URI}
+                preserveAspectRatio="none"
+                result="dispMap"
+              />
+              <feDisplacementMap
+                in="SourceGraphic"
+                in2="dispMap"
+                scale="18"
+                xChannelSelector="R"
+                yChannelSelector="G"
+              />
+            </filter>
+          </defs>
+        </svg>
+      ) : null}
 
       <nav
         aria-label="Mobile Navigation"
@@ -483,7 +489,10 @@ export function MobileGlassDock({
                     y: isHighlighted ? (isScrubbing ? -1.5 : -0.5) : 0,
                   }}
                   transition={OPTICAL_SPRING}
-                  className="flex flex-col items-center justify-center gap-0.5 origin-center will-change-transform"
+                  className={cn(
+                    "flex flex-col items-center justify-center gap-0.5 origin-center",
+                    isScrubbing && "will-change-transform"
+                  )}
                 >
                   <Icon className="h-[17px] w-[17px]" />
                   <span className="max-w-full whitespace-nowrap px-0.5 leading-tight">

@@ -358,9 +358,9 @@ export function AppShell({ onOpenSettings, children }: AppShellProps) {
         <header
           data-scrolled={scrolled ? "true" : "false"}
           className={cn(
-            "sticky top-0 z-30 flex h-14 items-center justify-between px-4 transition-[background-color,box-shadow,backdrop-filter] duration-300 md:px-6",
+            "sticky top-0 z-30 flex h-14 items-center justify-between px-4 transition-[background-color,box-shadow] duration-300 md:px-6",
             scrolled
-              ? "bg-[var(--bg-header-glass)] backdrop-blur-xl saturate-150 shadow-[0_8px_24px_rgba(15,23,42,0.06)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.28)]"
+              ? "liquid-glass-header shadow-[0_8px_24px_rgba(15,23,42,0.06)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.28)]"
               : "bg-transparent shadow-none"
           )}
         >
@@ -467,7 +467,7 @@ export function AppShell({ onOpenSettings, children }: AppShellProps) {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -10, scale: 0.95 }}
                 transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
-                className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-[var(--accent-soft-border)] bg-[var(--glass-pill-bg)] px-3.5 py-1.5 backdrop-blur-xl shadow-[0_6px_22px_rgba(245,158,11,0.18),inset_0_1px_0.5px_rgba(255,255,255,0.75)] dark:shadow-[0_8px_24px_rgba(245,158,11,0.22),inset_0_1px_0.5px_rgba(255,255,255,0.28)]"
+                className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-[var(--accent-soft-border)] bg-[var(--glass-pill-bg-mobile)] px-3.5 py-1.5 md:bg-[var(--glass-pill-bg)] md:backdrop-blur-xl shadow-[0_6px_22px_rgba(245,158,11,0.18),inset_0_1px_0.5px_rgba(255,255,255,0.75)] dark:shadow-[0_8px_24px_rgba(245,158,11,0.22),inset_0_1px_0.5px_rgba(255,255,255,0.28)]"
               >
                 <BatteryLow className="h-3.5 w-3.5 shrink-0 text-[var(--accent)] drop-shadow-[0_0_6px_rgba(245,158,11,0.6)]" />
                 <span className="text-[11px] font-medium text-[var(--text-primary)] whitespace-nowrap">
@@ -502,7 +502,7 @@ export function AppShell({ onOpenSettings, children }: AppShellProps) {
                   pointerEvents: "none",
                 }}
                 transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
-                className="w-full will-change-transform"
+                className="w-full"
               >
                 <div
                   data-testid="page-large-title"

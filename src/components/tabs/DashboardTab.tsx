@@ -816,6 +816,7 @@ function SortableTaskRow({
       style={style}
       className={cn(
         "group flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2 transition-colors hover:border-[var(--text-muted)]/40",
+        !isDragging && "[contain:layout_paint]",
         isDragging && "z-20 opacity-90 shadow-md ring-1 ring-[var(--accent)]/45"
       )}
     >
@@ -919,6 +920,7 @@ function SortableScheduleBlock({
       style={style}
       className={cn(
         "group flex items-start justify-between gap-2 rounded-xl border border-[var(--border-subtle)] border-l-[3px] bg-[var(--bg-canvas)] p-2.5",
+        !isDragging && "[contain:layout_paint]",
         isDragging && "z-20 opacity-90 shadow-md ring-1 ring-[var(--accent)]/45"
       )}
     >

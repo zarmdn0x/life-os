@@ -63,11 +63,6 @@ function LifeOSWorkspace() {
         className="!pointer-events-auto !z-[100]"
         toastOptions={{
           style: {
-            background: "var(--glass-pill-bg)",
-            backdropFilter: "blur(24px) saturate(190%)",
-            WebkitBackdropFilter: "blur(24px) saturate(190%)",
-            border: "1px solid var(--glass-border-outer)",
-            boxShadow: "var(--glass-pill-shadow)",
             borderRadius: "9999px",
             color: "var(--text-primary)",
             padding: "8px 16px",
@@ -77,7 +72,7 @@ function LifeOSWorkspace() {
           },
           classNames: {
             toast:
-              "!pointer-events-auto !rounded-full !text-xs !font-medium !text-[var(--text-primary)]",
+              "liquid-glass-toast !pointer-events-auto !rounded-full !text-xs !font-medium !text-[var(--text-primary)]",
             description: "!text-[11px] !text-[var(--text-muted)]",
             actionButton:
               "!rounded-full !bg-[var(--accent)] !px-3 !py-1 !text-[11px] !font-semibold !text-[var(--accent-ink)] hover:!bg-[var(--accent-hover)]",

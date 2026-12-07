@@ -253,7 +253,7 @@ export function VibeLabTab() {
                       {/* Background & Filled Track */}
                       <div className="pointer-events-none absolute left-[10%] right-[10%] top-3 h-[2px] -translate-y-1/2 rounded-full bg-[var(--border-subtle)]">
                         <div
-                          className="h-full rounded-full bg-[var(--accent)] transition-all duration-300"
+                          className="h-full rounded-full bg-[var(--accent)] transition-[width] duration-300"
                           style={{ width: `${stageFillPct}%` }}
                         />
                       </div>
@@ -276,7 +276,7 @@ export function VibeLabTab() {
                             >
                               <span
                                 className={cn(
-                                  "flex h-6 w-6 items-center justify-center rounded-full border transition-all",
+                                  "flex h-6 w-6 items-center justify-center rounded-full border transition-colors",
                                   isPassed
                                     ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]"
                                     : isActive

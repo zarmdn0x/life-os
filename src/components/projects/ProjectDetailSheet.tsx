@@ -245,7 +245,7 @@ export function ProjectDetailSheet({
               <div className="relative flex items-center justify-between">
                 <div className="absolute left-4 right-4 top-3 h-0.5 bg-[var(--border-subtle)]" />
                 <div
-                  className="absolute left-4 top-3 h-0.5 bg-[var(--accent)] transition-all"
+                  className="absolute left-4 top-3 h-0.5 bg-[var(--accent)] transition-[width] duration-300"
                   style={{
                     width:
                       project.status === "Live"
