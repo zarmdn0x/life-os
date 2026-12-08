@@ -6,21 +6,8 @@ export type TabId =
   | "vibe-lab"
   | "finance";
 
-export type DisplayCurrency =
-  | "USD"
-  | "IDR"
-  | "SGD"
-  | "EUR"
-  | "GBP"
-  | "AUD"
-  | "MYR"
-  | "JPY"
-  | "CAD"
-  | "PHP"
-  | "THB"
-  | "KRW"
-  | "CNY"
-  | "CHF";
+// Any ISO-4217 3-letter currency code supported by open.er-api.com (160+ world currencies)
+export type DisplayCurrency = string;
 export type InputCurrency = DisplayCurrency;
 
 export interface ExchangeRatesState {

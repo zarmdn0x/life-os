@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { useLifeOS } from "@/context/LifeOSContext";
 import { DisplayCurrency } from "@/types/life-os";
-import { WORLD_CURRENCY_OPTIONS } from "@/services/currency";
+import { CurrencyPicker } from "@/components/ui/currency-picker";
 import { fireCelebration } from "@/lib/celebrate";
 import { IOS_SPRING } from "@/lib/motion";
 import { cn, getTodayIso, offsetDaysIso } from "@/lib/utils";
@@ -99,6 +99,7 @@ export function OnboardingModal({ open, onOpenChange }: OnboardingModalProps) {
     setTheme,
     updateProfile,
     toggleActiveCurrency,
+    exchangeRates,
     setLowEnergyMode,
     addTask,
     addProject,
@@ -203,7 +204,7 @@ export function OnboardingModal({ open, onOpenChange }: OnboardingModalProps) {
     fireCelebration(theme);
   };
 
-  const handleToggleCurrency = (code: DisplayCurrency) => {
+  const handleToggleCurrency = (code: DisplayCurrency): boolean => {
     const result = toggleActiveCurrency(code);
     if (!result.ok) {
       const message =
@@ -218,9 +219,10 @@ export function OnboardingModal({ open, onOpenChange }: OnboardingModalProps) {
         setCurrencyHint(null);
         currencyTimerRef.current = null;
       }, 2400);
-    } else {
-      setCurrencyHint(null);
+      return false;
     }
+    setCurrencyHint(null);
+    return true;
   };
 
   const effectiveCategory = data.categories[0]?.name ?? "Career";
@@ -446,38 +448,13 @@ export function OnboardingModal({ open, onOpenChange }: OnboardingModalProps) {
                     </span>
                   </div>
 
-                  <div
-                    data-vaul-no-drag
-                    onPointerDown={(e) => e.stopPropagation()}
-                    className="grid grid-cols-4 gap-1.5 sm:grid-cols-5"
-                  >
-                    {WORLD_CURRENCY_OPTIONS.map((opt) => {
-                      const active = data.activeCurrencies.includes(opt.code);
-                      return (
-                        <m.button
-                          key={opt.code}
-                          type="button"
-                          whileTap={{ scale: 0.96 }}
-                          transition={IOS_SPRING}
-                          data-testid={`onboarding-currency-${opt.code}`}
-                          aria-pressed={active}
-                          title={`${opt.code} (${opt.name})`}
-                          onClick={() => handleToggleCurrency(opt.code)}
-                          className={cn(
-                            "flex items-center justify-center gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-medium tabular-nums transition-colors cursor-pointer",
-                            active
-                              ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] text-[var(--accent-soft-text)] font-semibold"
-                              : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
-                          )}
-                        >
-                          {active ? (
-                            <Check className="h-2.5 w-2.5 shrink-0" />
-                          ) : null}
-                          <span>{opt.code}</span>
-                        </m.button>
-                      );
-                    })}
-                  </div>
+                  <CurrencyPicker
+                    activeCurrencies={data.activeCurrencies}
+                    rates={exchangeRates.rates}
+                    onToggleCurrency={handleToggleCurrency}
+                    surface="canvas"
+                    testIdPrefix="onboarding"
+                  />
 
                   {currencyHint ? (
                     <p

@@ -14,8 +14,8 @@ import { cn, formatShortDate, getTodayIso } from "@/lib/utils";
 import {
   convertToUsd,
   formatCurrency,
+  formatCurrencyOptionLabel,
   formatFromUsd,
-  getCurrencySymbol,
   getSecondaryCurrency,
   isZeroDecimalCurrency,
 } from "@/services/currency";
@@ -388,7 +388,7 @@ export function ProjectDetailSheet({
                       new Set([...data.activeCurrencies, saleCurrency])
                     ).map((cur) => (
                       <option key={cur} value={cur}>
-                        {cur} ({getCurrencySymbol(cur)})
+                        {formatCurrencyOptionLabel(cur)}
                       </option>
                     ))}
                   </Select>

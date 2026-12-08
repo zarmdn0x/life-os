@@ -17,8 +17,8 @@ import {
 } from "@/lib/utils";
 import {
   convertToUsd,
+  formatCurrencyOptionLabel,
   formatFromUsd,
-  getCurrencySymbol,
   getSecondaryCurrency,
   isZeroDecimalCurrency,
 } from "@/services/currency";
@@ -538,7 +538,7 @@ export function ProjectsTab() {
                     new Set([...data.activeCurrencies, priceCurrency])
                   ).map((cur) => (
                     <option key={cur} value={cur}>
-                      {cur} ({getCurrencySymbol(cur)})
+                      {formatCurrencyOptionLabel(cur)}
                     </option>
                   ))}
                 </Select>

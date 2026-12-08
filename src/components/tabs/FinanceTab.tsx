@@ -30,8 +30,8 @@ import {
   convertFromUsd,
   convertToUsd,
   formatCurrency,
+  formatCurrencyOptionLabel,
   formatFromUsd,
-  getCurrencySymbol,
   getRateForCurrency,
   getSecondaryCurrency,
   isZeroDecimalCurrency,
@@ -115,7 +115,9 @@ export function FinanceTab() {
     const rate = getRateForCurrency(rateDisplayCurrency, exchangeRates.rates);
     return isZeroDecimalCurrency(rateDisplayCurrency)
       ? Math.round(rate).toLocaleString()
-      : rate.toLocaleString(undefined, { maximumFractionDigits: 2 });
+      : rate.toLocaleString(undefined, {
+          maximumFractionDigits: rate < 1 ? 4 : 2,
+        });
   }, [exchangeRates.rates, rateDisplayCurrency]);
 
   const financialSummary = useMemo(() => {
@@ -582,7 +584,7 @@ export function FinanceTab() {
                     tickLine={false}
                   />
                   <YAxis
-                    width={54}
+                    width={64}
                     tick={{ fontSize: 11, fill: chartPalette.tick }}
                     axisLine={false}
                     tickLine={false}
@@ -803,7 +805,7 @@ export function FinanceTab() {
                   <Input
                     type="number"
                     min={0}
-                    step={displayZeroDec ? 50000 : 10}
+                    step={displayZeroDec ? 1000 : 10}
                     value={displayedBudgetValue}
                     onChange={(e) => handleBudgetChange(Number(e.target.value))}
                     className="h-7 w-24 tabular-nums text-[11px]"
@@ -1007,7 +1009,7 @@ export function FinanceTab() {
                     new Set([...data.activeCurrencies, expCurrency])
                   ).map((cur) => (
                     <option key={cur} value={cur}>
-                      {cur} ({getCurrencySymbol(cur)})
+                      {formatCurrencyOptionLabel(cur)}
                     </option>
                   ))}
                 </Select>

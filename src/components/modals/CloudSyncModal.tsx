@@ -40,8 +40,8 @@ import {
   getRateForCurrency,
   isZeroDecimalCurrency,
   MAX_ACTIVE_CURRENCIES,
-  WORLD_CURRENCY_OPTIONS,
 } from "@/services/currency";
+import { CurrencyPicker } from "@/components/ui/currency-picker";
 import { cn } from "@/lib/utils";
 
 const THEME_PILLS: {
@@ -135,7 +135,7 @@ export function CloudSyncModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const handleToggleCurrency = (code: DisplayCurrency) => {
+  const handleToggleCurrency = (code: DisplayCurrency): boolean => {
     const res = toggleActiveCurrency(code);
     if (!res.ok) {
       if (res.reason === "max-four") {
@@ -143,7 +143,9 @@ export function CloudSyncModal({
       } else if (res.reason === "min-one") {
         toast("Keep at least 1 active currency");
       }
+      return false;
     }
+    return true;
   };
 
   const handleAddCategory = (e: React.FormEvent) => {
@@ -674,37 +676,13 @@ export function CloudSyncModal({
                       </Button>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {WORLD_CURRENCY_OPTIONS.map((opt) => {
-                        const selected = data.activeCurrencies.includes(
-                          opt.code
-                        );
-                        return (
-                          <m.button
-                            key={opt.code}
-                            type="button"
-                            whileTap={{ scale: 0.96 }}
-                            transition={IOS_SPRING}
-                            aria-pressed={selected}
-                            aria-label={`${opt.code} (${opt.name})`}
-                            onClick={() => handleToggleCurrency(opt.code)}
-                            className={cn(
-                              "flex items-center justify-between gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-medium transition-colors cursor-pointer",
-                              selected
-                                ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] text-[var(--accent-soft-text)] font-semibold"
-                                : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
-                            )}
-                          >
-                            <span className="truncate tabular-nums">
-                              {opt.code} {opt.symbol}
-                            </span>
-                            {selected ? (
-                              <Check className="h-3 w-3 shrink-0" />
-                            ) : null}
-                          </m.button>
-                        );
-                      })}
-                    </div>
+                    <CurrencyPicker
+                      activeCurrencies={data.activeCurrencies}
+                      rates={exchangeRates.rates}
+                      onToggleCurrency={handleToggleCurrency}
+                      surface="surface"
+                      testIdPrefix="settings"
+                    />
 
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5">
                       <span className="text-[11px] text-[var(--text-muted)]">
@@ -744,8 +722,8 @@ export function CloudSyncModal({
                               </label>
                               <Input
                                 type="number"
-                                min={zeroDec ? 10 : 0.05}
-                                step={zeroDec ? 10 : 0.01}
+                                min={zeroDec ? 1 : 0.0001}
+                                step={zeroDec ? 1 : 0.01}
                                 value={currentRate}
                                 onChange={(e) =>
                                   setManualExchangeRate(

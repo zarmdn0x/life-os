@@ -83,7 +83,7 @@ function LifeOSWorkspace() {
     try {
       return !localStorage.getItem(ONBOARDING_STORAGE_KEY);
     } catch {
-      return false;
+      return true;
     }
   });
   const [onboardingMounted, setOnboardingMounted] = useState(onboardingOpen);

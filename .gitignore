@@ -10,7 +10,9 @@ lerna-debug.log*
 # Dependencies & build output
 node_modules/
 dist/
+dist-product/
 dist-ssr/
+release-solace/
 *.local
 
 # Environment variables

@@ -701,21 +701,24 @@ export function LifeOSProvider({ children }: { children: React.ReactNode }) {
 
       if (result.ok && result.state) {
         setExchangeRates(result.state);
-        if (silent) {
-          // Background daily FX fetch should not bump updatedAt or trigger a cloud push on load
-          setData((prev) => ({
-            ...prev,
-            idrExchangeRate: result.state!.rates.IDR,
-          }));
-        } else {
-          touchUpdate((prev) => ({
-            ...prev,
-            idrExchangeRate: result.state!.rates.IDR,
-          }));
+        const nextIdr = result.state.rates.IDR;
+        if (typeof nextIdr === "number" && nextIdr > 0) {
+          if (silent) {
+            // Background daily FX fetch should not bump updatedAt or trigger a cloud push on load
+            setData((prev) => ({
+              ...prev,
+              idrExchangeRate: nextIdr,
+            }));
+          } else {
+            touchUpdate((prev) => ({
+              ...prev,
+              idrExchangeRate: nextIdr,
+            }));
+          }
         }
         return {
           ok: true,
-          message: `Updated live rates (${data.activeCurrencies.join(", ")})`,
+          message: `Updated ${Object.keys(result.state.rates).length} live rates (${data.activeCurrencies.join(", ")})`,
         };
       }
       return {
@@ -909,9 +912,12 @@ export function LifeOSProvider({ children }: { children: React.ReactNode }) {
   const setManualExchangeRate = useCallback(
     (currency: Exclude<DisplayCurrency, "USD">, rate: number) => {
       if (!Number.isFinite(rate) || rate <= 0) return;
-      const cleanRate = isZeroDecimalCurrency(currency)
-        ? Math.round(rate)
-        : Number(rate.toFixed(4));
+      const cleanRate =
+        isZeroDecimalCurrency(currency) && rate >= 10
+          ? Math.round(rate)
+          : rate < 0.01
+            ? Number(rate.toFixed(6))
+            : Number(rate.toFixed(4));
       setExchangeRates((prev) => {
         const next: ExchangeRatesState = {
           ...prev,
@@ -2129,7 +2135,7 @@ export function LifeOSProvider({ children }: { children: React.ReactNode }) {
             setCloudSyncMessage(msg);
           }
         } else if (!res.ok) {
-          if (/no saved life os state/i.test(res.message)) {
+          if (/no saved (?:life os|solace) state/i.test(res.message)) {
             setCloudSyncStatus("idle");
             setCloudSyncMessage(res.message);
           } else {
