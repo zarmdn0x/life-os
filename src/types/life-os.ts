@@ -110,14 +110,19 @@ export interface JobOpportunity {
   updatedAt: string;
 }
 
+export type BackupReminderFrequency = "off" | "weekly" | "monthly";
+
 export interface SprintGoalState {
   sprintName: string;
   startDate: string;
   endDate: string;
+  productsLabel?: string;
   productsShipped: number;
   productsTarget: number;
+  videosLabel?: string;
   videosUploaded: number;
   videosTarget: number;
+  focusLabel?: string;
   focusHours: number;
   focusTarget: number;
 }
@@ -241,6 +246,9 @@ export interface UserProfile {
 export interface LifeOSData {
   version: number;
   updatedAt: string;
+  lastBackupAt?: string;
+  backupReminder?: BackupReminderFrequency;
+  activePresetId?: string;
   profile: UserProfile;
   categories: CategoryItem[];
   lowEnergyMode: boolean;

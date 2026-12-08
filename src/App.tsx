@@ -118,6 +118,11 @@ function LifeOSWorkspace() {
     setOnboardingOpen(true);
   };
 
+  const handleOpenCommandMenu = () => {
+    setCommandMounted(true);
+    setCommandOpen(true);
+  };
+
   return (
     <>
       <AppShell onOpenSettings={handleOpenSettings}>
@@ -156,6 +161,7 @@ function LifeOSWorkspace() {
             open={settingsOpen}
             onOpenChange={setSettingsOpen}
             onOpenTutorial={handleOpenTutorial}
+            onOpenCommandMenu={handleOpenCommandMenu}
           />
         </Suspense>
       ) : null}

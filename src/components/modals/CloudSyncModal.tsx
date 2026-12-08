@@ -1,38 +1,63 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import { toast } from "sonner";
 import { Drawer } from "vaul";
 import {
+  Activity,
   AlertCircle,
   ArrowLeft,
+  Bell,
   Check,
   CheckCircle2,
   ChevronRight,
   Cloud,
   Coins,
   Download,
+  Eraser,
   Eye,
   EyeOff,
+  Flame,
+  HardDrive,
+  Keyboard,
+  Layers,
   Loader2,
+  Package,
   Palette,
   Pencil,
   Plus,
   RefreshCw,
   RotateCcw,
   Settings,
+  ShieldCheck,
   Sparkles,
   Tag,
   Trash2,
+  Trophy,
+  Upload,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { CategoryColorId, DisplayCurrency } from "@/types/life-os";
+import {
+  BackupReminderFrequency,
+  CategoryColorId,
+  DisplayCurrency,
+  LifeOSData,
+} from "@/types/life-os";
 import {
   CATEGORY_COLOR_PALETTE,
   getPaletteColorHex,
 } from "@/lib/categories";
+import {
+  formatRelativeBackupTime,
+  formatStorageUsage,
+  getSolaceStorageUsageKb,
+  isBackupReminderDue,
+  validateBackupJson,
+} from "@/lib/backup";
+import { SOLACE_VERSION } from "@/lib/constants";
+import { computeStreakDays } from "@/lib/stats";
 import { IOS_SPRING } from "@/lib/motion";
 import { ThemeMode, useLifeOS } from "@/context/LifeOSContext";
 import { isCloudSyncConfigured } from "@/services/sync";
@@ -41,6 +66,7 @@ import {
   isZeroDecimalCurrency,
   MAX_ACTIVE_CURRENCIES,
 } from "@/services/currency";
+import { STARTER_PRESETS, StarterPresetId } from "@/data/presets";
 import { CurrencyPicker } from "@/components/ui/currency-picker";
 import { cn } from "@/lib/utils";
 
@@ -64,18 +90,32 @@ const THEME_PILLS: {
   },
 ];
 
+const REMINDER_OPTIONS: { id: BackupReminderFrequency; label: string }[] = [
+  { id: "off", label: "Off" },
+  { id: "weekly", label: "Weekly" },
+  { id: "monthly", label: "Monthly" },
+];
+
 type DrawerView = "profile" | "settings";
+
+interface PendingRestoreState {
+  fileName: string;
+  summary: string;
+  payload: Partial<LifeOSData>;
+}
 
 interface CloudSyncModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onOpenTutorial?: () => void;
+  onOpenCommandMenu?: () => void;
 }
 
 export function CloudSyncModal({
   open,
   onOpenChange,
   onOpenTutorial,
+  onOpenCommandMenu,
 }: CloudSyncModalProps) {
   const {
     data,
@@ -92,8 +132,14 @@ export function CloudSyncModal({
     isRefreshingRates,
     refreshExchangeRates,
     setManualExchangeRate,
-    resetToSampleData,
     clearAllData,
+    exportBackup,
+    restoreBackupData,
+    setBackupReminder,
+    applyPresetStructure,
+    loadPresetSampleData,
+    clearSampleItems,
+    hasSampleItems,
     cloudConfig,
     cloudSyncStatus,
     cloudSyncMessage,
@@ -112,7 +158,19 @@ export function CloudSyncModal({
     text: string;
   } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
-  const [confirmReset, setConfirmReset] = useState(false);
+
+  // Restore Backup (.json) state
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [pendingRestore, setPendingRestore] =
+    useState<PendingRestoreState | null>(null);
+
+  // Starter Presets state
+  const [selectedPresetId, setSelectedPresetId] = useState<StarterPresetId>(
+    () =>
+      (STARTER_PRESETS.find((p) => p.id === data.activePresetId)?.id ??
+        "indie-maker") as StarterPresetId
+  );
+  const [confirmLoadPresetSample, setConfirmLoadPresetSample] = useState(false);
 
   // Category management state
   const [newCatName, setNewCatName] = useState("");
@@ -129,11 +187,55 @@ export function CloudSyncModal({
     setSecretPin(cloudConfig.secretPin);
     setStatusFeedback(null);
     setConfirmClear(false);
-    setConfirmReset(false);
+    setPendingRestore(null);
+    setConfirmLoadPresetSample(false);
     setEditingCatId(null);
     setNewCatName("");
+    if (data.activePresetId) {
+      const found = STARTER_PRESETS.find((p) => p.id === data.activePresetId);
+      if (found) setSelectedPresetId(found.id);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  const isCloudConnected = isCloudSyncConfigured(cloudConfig);
+  const reminderFrequency: BackupReminderFrequency =
+    data.backupReminder ?? "weekly";
+  const backupDue = isBackupReminderDue(
+    data.lastBackupAt,
+    reminderFrequency,
+    isCloudConnected
+  );
+  const lastBackupLabel = formatRelativeBackupTime(data.lastBackupAt);
+
+  // Personal Pulse metrics
+  const streakDays = useMemo(
+    () =>
+      computeStreakDays(
+        data.wins.map((w) => w.date),
+        data.tasks.some((t) => t.completed)
+      ),
+    [data.wins, data.tasks]
+  );
+
+  const totalWins = data.wins.length + (data.careerWins?.length ?? 0);
+  const liveProjects = useMemo(
+    () => data.projects.filter((p) => p.status === "Live").length,
+    [data.projects]
+  );
+
+  const storageUsageText = useMemo(() => {
+    if (!open) return "0 KB / 5 MB";
+    const kb = getSolaceStorageUsageKb(data);
+    return formatStorageUsage(kb);
+  }, [open, data]);
+
+  const selectedPreset = useMemo(
+    () =>
+      STARTER_PRESETS.find((p) => p.id === selectedPresetId) ??
+      STARTER_PRESETS[0],
+    [selectedPresetId]
+  );
 
   const handleToggleCurrency = (code: DisplayCurrency): boolean => {
     const res = toggleActiveCurrency(code);
@@ -224,27 +326,86 @@ export function CloudSyncModal({
   };
 
   const handleExportJson = () => {
-    const blob = new Blob([JSON.stringify(data, null, 2)], {
-      type: "application/json",
+    exportBackup();
+    toast.success("Backup downloaded", {
+      description: "Saved as solace-backup.json",
     });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "solace-backup.json";
-    a.click();
-    URL.revokeObjectURL(url);
-    toast.success("Backup downloaded");
   };
 
-  const handleResetSample = () => {
-    if (!confirmReset) {
-      setConfirmReset(true);
+  const handleTriggerRestorePicker = () => {
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+      fileInputRef.current.click();
+    }
+  };
+
+  const handleBackupFileSelected = (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = typeof reader.result === "string" ? reader.result : "";
+      const result = validateBackupJson(text);
+      if (!result.ok) {
+        setPendingRestore(null);
+        toast.error("Invalid backup file", { description: result.error });
+        return;
+      }
+      setPendingRestore({
+        fileName: file.name,
+        summary: result.summary,
+        payload: result.data,
+      });
+    };
+    reader.onerror = () => {
+      setPendingRestore(null);
+      toast.error("Could not read backup file", {
+        description: "Please try selecting a valid .json backup.",
+      });
+    };
+    reader.readAsText(file);
+  };
+
+  const handleConfirmRestore = () => {
+    if (!pendingRestore) return;
+    restoreBackupData(pendingRestore.payload);
+    setPendingRestore(null);
+    toast.success("Backup restored");
+  };
+
+  const handleApplyPresetStructure = () => {
+    applyPresetStructure(selectedPreset.id);
+    setConfirmLoadPresetSample(false);
+    toast.success(`${selectedPreset.name} structure applied`, {
+      description: "Categories, sprint labels, and quick links updated.",
+    });
+  };
+
+  const handleLoadPresetSample = () => {
+    if (!confirmLoadPresetSample) {
+      setConfirmLoadPresetSample(true);
       return;
     }
-    resetToSampleData();
-    setConfirmReset(false);
-    toast.success("Sample data loaded");
-    onOpenChange(false);
+    loadPresetSampleData(selectedPreset.id);
+    setConfirmLoadPresetSample(false);
+    toast.success(`${selectedPreset.name} sample data loaded`);
+  };
+
+  const handleClearSampleItems = () => {
+    const removedCount = clearSampleItems();
+    if (removedCount === 0) {
+      toast("No sample items to clear", {
+        description: "Your preset categories and links are untouched.",
+      });
+      return;
+    }
+    toast.success(`Cleared ${removedCount} sample items`, {
+      description: "Your categories, sprint labels, and quick links were kept.",
+    });
   };
 
   const handleClearAll = () => {
@@ -269,6 +430,51 @@ export function CloudSyncModal({
     (c): c is Exclude<DisplayCurrency, "USD"> => c !== "USD"
   );
 
+  const isMac =
+    typeof navigator !== "undefined" &&
+    /Mac|iPod|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
+
+  const renderPendingRestoreConfirm = () => {
+    if (!pendingRestore) return null;
+    return (
+      <div
+        data-testid="restore-confirm-box"
+        className="space-y-2 rounded-xl border border-[var(--warm-soft-border)] bg-[var(--warm-soft-bg)] p-2.5"
+      >
+        <div className="space-y-0.5">
+          <p className="truncate text-[11px] font-semibold text-[var(--text-primary)]">
+            Overwrite workspace with {pendingRestore.fileName}?
+          </p>
+          <p className="text-[10px] text-[var(--text-muted)]">
+            {pendingRestore.summary}
+          </p>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Button
+            type="button"
+            size="sm"
+            variant="primary"
+            className="h-7 flex-1 text-[11px]"
+            data-testid="confirm-restore-btn"
+            onClick={handleConfirmRestore}
+          >
+            <Check className="h-3 w-3" />
+            Confirm Restore
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-7 px-2.5 text-[11px]"
+            onClick={() => setPendingRestore(null)}
+          >
+            Cancel
+          </Button>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <Drawer.Root
       direction="left"
@@ -288,8 +494,19 @@ export function CloudSyncModal({
               e.preventDefault();
             }
           }}
-          className="liquid-glass fixed inset-y-0 left-0 z-50 flex h-[100dvh] w-[min(92vw,400px)] flex-col rounded-r-3xl border-y-0 border-l-0 focus:outline-none"
+          className="liquid-glass fixed inset-y-0 left-0 z-50 flex h-[100dvh] w-[min(92vw,412px)] flex-col rounded-r-3xl border-y-0 border-l-0 focus:outline-none"
         >
+          {/* Hidden JSON File Input for Restore Backup */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,application/json"
+            onChange={handleBackupFileSelected}
+            className="hidden"
+            aria-label="Restore backup JSON file"
+            data-testid="restore-backup-file-input"
+          />
+
           {/* Drawer Header */}
           <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-5 py-4">
             <div className="flex min-w-0 items-center gap-2">
@@ -307,7 +524,8 @@ export function CloudSyncModal({
                 {drawerView === "settings" ? "Settings" : "Profile"}
               </Drawer.Title>
               <Drawer.Description className="sr-only">
-                Manage your profile, categories, currencies, sync, and theme.
+                Manage your profile, personal pulse, backups, presets,
+                categories, currencies, sync, and theme.
               </Drawer.Description>
             </div>
             <Drawer.Close
@@ -330,7 +548,7 @@ export function CloudSyncModal({
                   transition={{ duration: 0.16, ease: "easeOut" }}
                   className="space-y-3"
                 >
-                  {/* Minimal Profile Card + Quick Edit */}
+                  {/* 1. Profile Card */}
                   <div className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4">
                     <div className="flex items-center gap-3">
                       {data.profile.avatarUrl ? (
@@ -358,7 +576,9 @@ export function CloudSyncModal({
                         size="sm"
                         onClick={() => setEditingProfile((v) => !v)}
                         aria-label={
-                          editingProfile ? "Done editing profile" : "Edit profile"
+                          editingProfile
+                            ? "Done editing profile"
+                            : "Edit profile"
                         }
                       >
                         {editingProfile ? (
@@ -402,7 +622,7 @@ export function CloudSyncModal({
                                 Short Bio
                               </label>
                               <Input
-                                placeholder="Indie maker & builder"
+                                placeholder="Designer, builder, or focused maker"
                                 value={data.profile.bio}
                                 onChange={(e) =>
                                   updateProfile({ bio: e.target.value })
@@ -431,30 +651,220 @@ export function CloudSyncModal({
                     </AnimatePresence>
                   </div>
 
-                  {/* Clean iOS-Style Settings Navigation Row */}
-                  <m.button
-                    type="button"
-                    whileTap={{ scale: 0.985 }}
-                    transition={IOS_SPRING}
-                    onClick={() => setDrawerView("settings")}
-                    data-testid="drawer-open-settings"
-                    className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5 text-left transition-colors hover:bg-[var(--bg-subtle)]/70 focus:outline-none cursor-pointer"
+                  {/* 2. Personal Pulse Card */}
+                  <div
+                    data-testid="personal-pulse-card"
+                    className="space-y-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5"
                   >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] text-[var(--accent)]">
-                        <Settings className="h-4 w-4" />
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <Activity className="h-3.5 w-3.5 text-[var(--accent)]" />
+                        <span className="text-xs font-semibold text-[var(--text-primary)]">
+                          Personal Pulse
+                        </span>
+                      </div>
+                      <span className="text-[10px] text-[var(--text-muted)]">
+                        Local snapshot
                       </span>
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold text-[var(--text-primary)]">
-                          Settings
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
+                        <div className="flex items-center gap-1.5 text-[10px] font-medium text-[var(--text-muted)]">
+                          <Flame className="h-3 w-3 text-[var(--warm)]" />
+                          Active Streak
+                        </div>
+                        <p className="mt-0.5 tabular-nums text-sm font-semibold text-[var(--text-primary)]">
+                          {streakDays}d
                         </p>
-                        <p className="truncate text-[11px] text-[var(--text-muted)]">
-                          Categories, currencies, sync, and backup
+                      </div>
+
+                      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
+                        <div className="flex items-center gap-1.5 text-[10px] font-medium text-[var(--text-muted)]">
+                          <Trophy className="h-3 w-3 text-[var(--warm)]" />
+                          Total Wins
+                        </div>
+                        <p className="mt-0.5 tabular-nums text-sm font-semibold text-[var(--text-primary)]">
+                          {totalWins}
+                        </p>
+                      </div>
+
+                      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
+                        <div className="flex items-center gap-1.5 text-[10px] font-medium text-[var(--text-muted)]">
+                          <Package className="h-3 w-3 text-[var(--accent)]" />
+                          Live Projects
+                        </div>
+                        <p className="mt-0.5 tabular-nums text-sm font-semibold text-[var(--text-primary)]">
+                          {liveProjects}
+                        </p>
+                      </div>
+
+                      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
+                        <div className="flex items-center gap-1.5 text-[10px] font-medium text-[var(--text-muted)]">
+                          <HardDrive className="h-3 w-3 text-[var(--accent)]" />
+                          Local Storage
+                        </div>
+                        <p
+                          data-testid="pulse-storage-usage"
+                          className="mt-0.5 truncate tabular-nums text-xs font-semibold text-[var(--text-primary)]"
+                        >
+                          {storageUsageText}
                         </p>
                       </div>
                     </div>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
-                  </m.button>
+                  </div>
+
+                  {/* 3. Data & Backup Card */}
+                  <div
+                    data-testid="data-backup-card"
+                    className="space-y-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent)]" />
+                        <span className="text-xs font-semibold text-[var(--text-primary)]">
+                          Data & Backup
+                        </span>
+                      </div>
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium",
+                          isCloudConnected
+                            ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] text-[var(--accent-soft-text)]"
+                            : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)]"
+                        )}
+                      >
+                        {isCloudConnected ? (
+                          <>
+                            <Cloud className="h-2.5 w-2.5" />
+                            Cloud Sync
+                          </>
+                        ) : (
+                          "Local"
+                        )}
+                      </span>
+                    </div>
+
+                    <div className="space-y-1">
+                      <p className="text-[11px] text-[var(--text-muted)]">
+                        {lastBackupLabel}
+                      </p>
+                      {backupDue ? (
+                        <div
+                          data-testid="backup-reminder-indicator"
+                          className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--warm-soft-text)]"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="h-2 w-2 shrink-0 rounded-full bg-amber-500"
+                          />
+                          <span>
+                            {data.lastBackupAt
+                              ? reminderFrequency === "monthly"
+                                ? "Monthly backup due"
+                                : "Weekly backup due"
+                              : "Backup recommended"}
+                          </span>
+                        </div>
+                      ) : null}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 text-xs"
+                        onClick={handleExportJson}
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Backup
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 text-xs"
+                        onClick={handleTriggerRestorePicker}
+                      >
+                        <Upload className="h-3.5 w-3.5" />
+                        Restore
+                      </Button>
+                    </div>
+
+                    {renderPendingRestoreConfirm()}
+                  </div>
+
+                  {/* 4. Quick Utilities & Settings */}
+                  <div className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] divide-y divide-[var(--border-subtle)]">
+                    {onOpenCommandMenu ? (
+                      <button
+                        type="button"
+                        data-testid="drawer-keyboard-shortcuts"
+                        onClick={() => {
+                          onOpenChange(false);
+                          onOpenCommandMenu();
+                        }}
+                        className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--bg-subtle)]/70 focus:outline-none cursor-pointer"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]">
+                            <Keyboard className="h-3.5 w-3.5" />
+                          </span>
+                          <span className="truncate text-xs font-medium text-[var(--text-primary)]">
+                            Keyboard Shortcuts
+                          </span>
+                        </div>
+                        <kbd className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-sans text-[10px] font-medium text-[var(--text-muted)]">
+                          {isMac ? "⌘K" : "Ctrl K"}
+                        </kbd>
+                      </button>
+                    ) : null}
+
+                    {onOpenTutorial ? (
+                      <button
+                        type="button"
+                        data-testid="drawer-flow-tutorial"
+                        onClick={() => {
+                          onOpenChange(false);
+                          onOpenTutorial();
+                        }}
+                        className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--bg-subtle)]/70 focus:outline-none cursor-pointer"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--accent)]">
+                            <Sparkles className="h-3.5 w-3.5" />
+                          </span>
+                          <span className="truncate text-xs font-medium text-[var(--text-primary)]">
+                            Flow Tutorial
+                          </span>
+                        </div>
+                        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
+                      </button>
+                    ) : null}
+
+                    <button
+                      type="button"
+                      onClick={() => setDrawerView("settings")}
+                      data-testid="drawer-open-settings"
+                      className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--bg-subtle)]/70 focus:outline-none cursor-pointer"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] text-[var(--accent)]">
+                          <Settings className="h-3.5 w-3.5" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-[var(--text-primary)]">
+                            Settings
+                          </p>
+                          <p className="truncate text-[10px] text-[var(--text-muted)]">
+                            Presets, categories, currencies, sync & backup
+                          </p>
+                        </div>
+                      </div>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+                    </button>
+                  </div>
                 </m.div>
               ) : (
                 <m.div
@@ -465,12 +875,143 @@ export function CloudSyncModal({
                   transition={{ duration: 0.16, ease: "easeOut" }}
                   className="space-y-4"
                 >
-                  {/* 1. Categories & Colors */}
+                  {/* 1. Starter Presets (7 Universal Workspaces) */}
+                  <div
+                    data-testid="settings-starter-presets"
+                    className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Layers className="h-4 w-4 text-[var(--accent)]" />
+                        <span className="text-xs font-semibold">
+                          Starter Presets
+                        </span>
+                      </div>
+                      <Badge variant="outline">7 templates</Badge>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      {STARTER_PRESETS.map((preset) => {
+                        const selected = preset.id === selectedPreset.id;
+                        const isActivePreset =
+                          data.activePresetId === preset.id;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedPresetId(preset.id);
+                              setConfirmLoadPresetSample(false);
+                            }}
+                            className={cn(
+                              "flex w-full items-start justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-colors cursor-pointer",
+                              selected
+                                ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)]"
+                                : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)]/70"
+                            )}
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5">
+                                <span className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                                  {preset.name}
+                                </span>
+                                {isActivePreset ? (
+                                  <span className="rounded-full bg-[var(--accent)] px-1.5 py-0.2 text-[9px] font-semibold text-[var(--accent-ink)]">
+                                    Active
+                                  </span>
+                                ) : null}
+                              </div>
+                              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                {preset.categories.map((cat) => (
+                                  <span
+                                    key={cat.id}
+                                    className="inline-flex items-center gap-1 text-[10px] text-[var(--text-muted)]"
+                                  >
+                                    <span
+                                      className="h-1.5 w-1.5 rounded-full"
+                                      style={{
+                                        backgroundColor: getPaletteColorHex(
+                                          cat.color
+                                        ),
+                                      }}
+                                    />
+                                    {cat.name}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Preview of selected preset Sprint labels & Quick Links */}
+                    <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 text-[10px] text-[var(--text-muted)] space-y-1">
+                      <p>
+                        <span className="font-semibold text-[var(--text-secondary)]">
+                          Sprint counters:
+                        </span>{" "}
+                        {selectedPreset.sprintDefaults.productsLabel} ·{" "}
+                        {selectedPreset.sprintDefaults.videosLabel} ·{" "}
+                        {selectedPreset.sprintDefaults.focusLabel}
+                      </p>
+                      <p>
+                        <span className="font-semibold text-[var(--text-secondary)]">
+                          Quick links:
+                        </span>{" "}
+                        {selectedPreset.quickLinks
+                          .map((l) => l.label)
+                          .join(", ")}
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 text-[11px]"
+                        onClick={handleApplyPresetStructure}
+                      >
+                        Apply Structure Only
+                      </Button>
+                      <Button
+                        type="button"
+                        variant={
+                          confirmLoadPresetSample ? "primary" : "outline"
+                        }
+                        size="sm"
+                        className="h-8 text-[11px]"
+                        onClick={handleLoadPresetSample}
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        {confirmLoadPresetSample
+                          ? "Confirm Overwrite"
+                          : "Load Sample Data"}
+                      </Button>
+                    </div>
+
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 w-full justify-center text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                      onClick={handleClearSampleItems}
+                    >
+                      <Eraser className="h-3 w-3" />
+                      Clear Sample Items
+                      {hasSampleItems ? " (keep structure)" : ""}
+                    </Button>
+                  </div>
+
+                  {/* 2. Categories & Colors */}
                   <div className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <Tag className="h-4 w-4 text-[var(--accent)]" />
-                        <span className="text-xs font-semibold">Categories</span>
+                        <span className="text-xs font-semibold">
+                          Categories
+                        </span>
                       </div>
                       <span className="text-[11px] text-[var(--text-muted)]">
                         Tasks & schedule colors
@@ -648,7 +1189,7 @@ export function CloudSyncModal({
                     </form>
                   </div>
 
-                  {/* 2. Active Currencies (Max 4) & Daily Rates */}
+                  {/* 3. Active Currencies (Max 4) & Daily Rates */}
                   <div className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
@@ -759,7 +1300,7 @@ export function CloudSyncModal({
                     </div>
                   </div>
 
-                  {/* 3. Google Cloud Sync */}
+                  {/* 4. Google Cloud Sync */}
                   <div className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
@@ -855,7 +1396,7 @@ export function CloudSyncModal({
                       <div className="text-[11px] text-[var(--text-muted)]">
                         {cloudConfig.lastSyncedAt
                           ? `Last synced: ${new Date(cloudConfig.lastSyncedAt).toLocaleString()}`
-                          : isCloudSyncConfigured(cloudConfig)
+                          : isCloudConnected
                             ? "Auto-syncs 3s after changes"
                             : "Saved locally in this browser"}
                       </div>
@@ -905,12 +1446,79 @@ export function CloudSyncModal({
                     ) : null}
                   </div>
 
-                  {/* 4. Flow Tutorial & Data/Backup */}
-                  <div className="space-y-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4">
-                    <p className="text-xs font-semibold text-[var(--text-primary)]">
-                      Tutorial & Data
-                    </p>
-                    <div className="flex flex-wrap gap-2">
+                  {/* 5. Backup Reminder & Local Data */}
+                  <div className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Bell className="h-4 w-4 text-[var(--accent)]" />
+                        <span className="text-xs font-semibold text-[var(--text-primary)]">
+                          Backup & Data
+                        </span>
+                      </div>
+                      <span className="text-[10px] text-[var(--text-muted)]">
+                        {lastBackupLabel}
+                      </span>
+                    </div>
+
+                    {/* Backup Reminder Frequency Selector */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+                          Backup Reminder
+                        </span>
+                        <div className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5">
+                          {REMINDER_OPTIONS.map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              data-testid={`backup-reminder-${opt.id}`}
+                              onClick={() => setBackupReminder(opt.id)}
+                              className={cn(
+                                "rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer",
+                                reminderFrequency === opt.id
+                                  ? "bg-[var(--accent)] text-[var(--accent-ink)] font-semibold"
+                                  : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                              )}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <p className="text-[10px] text-[var(--text-muted)]">
+                        Shows a quiet amber dot in your Profile drawer when a
+                        local backup is due and Cloud Sync is off.
+                      </p>
+                    </div>
+
+                    {/* Download & Restore Backup Side-by-Side */}
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 text-xs"
+                        onClick={handleExportJson}
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Download Backup
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 text-xs"
+                        data-testid="settings-restore-backup-btn"
+                        onClick={handleTriggerRestorePicker}
+                      >
+                        <Upload className="h-3.5 w-3.5" />
+                        Restore Backup
+                      </Button>
+                    </div>
+
+                    {renderPendingRestoreConfirm()}
+
+                    <div className="flex flex-wrap gap-2 border-t border-[var(--border-subtle)] pt-2.5">
                       {onOpenTutorial ? (
                         <Button
                           data-testid="settings-flow-tutorial-btn"
@@ -926,28 +1534,14 @@ export function CloudSyncModal({
                         </Button>
                       ) : null}
                       <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={handleExportJson}
-                      >
-                        <Download className="h-3.5 w-3.5" />
-                        Download Backup
-                      </Button>
-                      <Button
-                        variant={confirmReset ? "default" : "outline"}
-                        size="sm"
-                        onClick={handleResetSample}
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" />
-                        {confirmReset ? "Confirm Load Sample" : "Load Sample Data"}
-                      </Button>
-                      <Button
                         variant={confirmClear ? "destructive" : "outline"}
                         size="sm"
                         onClick={handleClearAll}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
-                        {confirmClear ? "Confirm Clear All" : "Clear Workspace"}
+                        {confirmClear
+                          ? "Confirm Clear All"
+                          : "Clear Workspace"}
                       </Button>
                     </div>
                   </div>
@@ -956,11 +1550,21 @@ export function CloudSyncModal({
             </AnimatePresence>
           </div>
 
-          {/* Pinned Compact Light | Dark Theme Footer */}
+          {/* Pinned Compact Light | Dark Theme Footer + Settings Version Badge */}
           <div className="border-t border-[var(--border-subtle)] px-5 py-3.5">
-            <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
-              <Palette className="h-3.5 w-3.5 text-[var(--accent)]" />
-              <span>Theme</span>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
+                <Palette className="h-3.5 w-3.5 text-[var(--accent)]" />
+                <span>Theme</span>
+              </div>
+              {drawerView === "settings" ? (
+                <span
+                  data-testid="settings-version-badge"
+                  className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-muted)]"
+                >
+                  Solace v{SOLACE_VERSION}
+                </span>
+              ) : null}
             </div>
             <div className="grid grid-cols-2 gap-1.5">
               {THEME_PILLS.map((pill) => {

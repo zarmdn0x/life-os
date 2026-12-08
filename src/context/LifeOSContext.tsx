@@ -11,6 +11,7 @@ import { flushSync } from "react-dom";
 import { arrayMove } from "@dnd-kit/sortable";
 import { toast } from "sonner";
 import {
+  BackupReminderFrequency,
   BrainDumpItem,
   CareerRole,
   CareerWin,
@@ -42,7 +43,18 @@ import {
   WorkDeliverable,
 } from "@/types/life-os";
 import { createEmptyData, createSampleData } from "@/data/sampleData";
+import {
+  DEFAULT_SPRINT_LABELS,
+  getStarterPresetById,
+  SAMPLE_ID_PREFIX,
+  StarterPresetId,
+} from "@/data/presets";
 import { DEFAULT_CATEGORIES } from "@/lib/categories";
+import {
+  checkLocalStorageAvailable,
+  downloadBackupFile,
+} from "@/lib/backup";
+import { DATA_STORAGE_KEY, THEME_STORAGE_KEY } from "@/lib/constants";
 import { createId, getTodayIso, offsetDaysIso } from "@/lib/utils";
 import {
   convertAnyToUsd,
@@ -66,8 +78,6 @@ import {
   syncNow,
 } from "@/services/sync";
 
-const DATA_STORAGE_KEY = "life-os-data-v1";
-const THEME_STORAGE_KEY = "life-os-theme";
 const AUTO_SYNC_DEBOUNCE_MS = 3000;
 
 export type CloudSyncStatus =
@@ -249,10 +259,18 @@ interface LifeOSContextValue {
   deleteQuickLink: (id: string) => { item: QuickLink; index: number } | null;
   restoreQuickLink: (item: QuickLink, index?: number) => void;
 
-  // Reset / Sync
+  // Reset / Sync / Backup / Presets
+  storageUnavailable: boolean;
+  hasSampleItems: boolean;
   resetToSampleData: () => void;
   clearAllData: () => void;
   replaceAllData: (next: LifeOSData) => void;
+  exportBackup: () => void;
+  restoreBackupData: (incoming: Partial<LifeOSData>) => void;
+  setBackupReminder: (frequency: BackupReminderFrequency) => void;
+  applyPresetStructure: (presetId: StarterPresetId) => void;
+  loadPresetSampleData: (presetId: StarterPresetId) => void;
+  clearSampleItems: () => number;
 
   // Cloud Sync
   cloudConfig: CloudSyncConfig;
@@ -356,80 +374,133 @@ function migrateCategoriesAndItems(
   };
 }
 
+function normalizeBackupReminder(
+  raw: unknown
+): BackupReminderFrequency {
+  if (raw === "off" || raw === "weekly" || raw === "monthly") {
+    return raw;
+  }
+  return "weekly";
+}
+
+function normalizeIncomingData(
+  parsed: Partial<LifeOSData> & { homeCurrency?: unknown }
+): LifeOSData {
+  const fallback = createEmptyData();
+  const resolvedActiveCurrencies = normalizeActiveCurrencies(
+    parsed.activeCurrencies,
+    parsed.homeCurrency
+  );
+  const resolvedDisplayCurrency: DisplayCurrency =
+    parsed.displayCurrency &&
+    isValidCurrency(parsed.displayCurrency) &&
+    resolvedActiveCurrencies.includes(parsed.displayCurrency)
+      ? parsed.displayCurrency
+      : resolvedActiveCurrencies[0];
+
+  const baseCategories =
+    Array.isArray(parsed.categories) && parsed.categories.length > 0
+      ? parsed.categories
+      : DEFAULT_CATEGORIES.map((c) => ({ ...c }));
+  const baseTasks = Array.isArray(parsed.tasks) ? parsed.tasks : fallback.tasks;
+  const baseBlocks = Array.isArray(parsed.timeBlocks)
+    ? parsed.timeBlocks
+    : fallback.timeBlocks;
+  const migrated = migrateCategoriesAndItems(
+    baseCategories,
+    baseTasks,
+    baseBlocks
+  );
+
+  const rawSprint = parsed.sprint ?? ({} as Partial<SprintGoalState>);
+  const normalizedSprint: SprintGoalState = {
+    ...fallback.sprint,
+    ...rawSprint,
+    productsLabel:
+      typeof rawSprint.productsLabel === "string" &&
+      rawSprint.productsLabel.trim()
+        ? rawSprint.productsLabel.trim()
+        : DEFAULT_SPRINT_LABELS.productsLabel,
+    videosLabel:
+      typeof rawSprint.videosLabel === "string" &&
+      rawSprint.videosLabel.trim()
+        ? rawSprint.videosLabel.trim()
+        : DEFAULT_SPRINT_LABELS.videosLabel,
+    focusLabel:
+      typeof rawSprint.focusLabel === "string" && rawSprint.focusLabel.trim()
+        ? rawSprint.focusLabel.trim()
+        : DEFAULT_SPRINT_LABELS.focusLabel,
+  };
+
+  return {
+    ...fallback,
+    ...parsed,
+    version: typeof parsed.version === "number" ? parsed.version : 1,
+    updatedAt:
+      typeof parsed.updatedAt === "string" && parsed.updatedAt
+        ? parsed.updatedAt
+        : new Date().toISOString(),
+    lastBackupAt:
+      typeof parsed.lastBackupAt === "string" && parsed.lastBackupAt
+        ? parsed.lastBackupAt
+        : undefined,
+    backupReminder: normalizeBackupReminder(parsed.backupReminder),
+    activePresetId:
+      typeof parsed.activePresetId === "string" && parsed.activePresetId
+        ? parsed.activePresetId
+        : undefined,
+    activeCurrencies: resolvedActiveCurrencies,
+    displayCurrency: resolvedDisplayCurrency,
+    profile: { ...fallback.profile, ...(parsed.profile ?? {}) },
+    categories: migrated.categories,
+    sprint: normalizedSprint,
+    tasks: migrated.tasks,
+    timeBlocks: migrated.timeBlocks,
+    jobs: Array.isArray(parsed.jobs) ? parsed.jobs : fallback.jobs,
+    career: { ...fallback.career, ...(parsed.career ?? {}) },
+    workDeliverables: Array.isArray(parsed.workDeliverables)
+      ? parsed.workDeliverables
+      : [],
+    careerWins: Array.isArray(parsed.careerWins) ? parsed.careerWins : [],
+    salaryLogs: Array.isArray(parsed.salaryLogs) ? parsed.salaryLogs : [],
+    contentBank: Array.isArray(parsed.contentBank)
+      ? parsed.contentBank.map(normalizeContentItem)
+      : fallback.contentBank,
+    brainDump: Array.isArray(parsed.brainDump)
+      ? parsed.brainDump
+      : fallback.brainDump,
+    wins: Array.isArray(parsed.wins) ? parsed.wins : fallback.wins,
+    projects: Array.isArray(parsed.projects)
+      ? parsed.projects
+      : fallback.projects,
+    vibeLab: Array.isArray(parsed.vibeLab)
+      ? parsed.vibeLab.map(normalizeVibeExperiment)
+      : fallback.vibeLab,
+    expenses: Array.isArray(parsed.expenses)
+      ? parsed.expenses
+      : fallback.expenses,
+    quickLinks: Array.isArray(parsed.quickLinks)
+      ? parsed.quickLinks
+      : fallback.quickLinks,
+  };
+}
+
 function loadInitialData(): LifeOSData {
   try {
     const raw = localStorage.getItem(DATA_STORAGE_KEY);
     if (!raw) {
       const clean = createEmptyData();
-      localStorage.setItem(DATA_STORAGE_KEY, JSON.stringify(clean));
+      try {
+        localStorage.setItem(DATA_STORAGE_KEY, JSON.stringify(clean));
+      } catch {
+        // ignore in private browsing
+      }
       return clean;
     }
     const parsed = JSON.parse(raw) as Partial<LifeOSData> & {
       homeCurrency?: unknown;
     };
-    const fallback = createEmptyData();
-    const resolvedActiveCurrencies = normalizeActiveCurrencies(
-      parsed.activeCurrencies,
-      parsed.homeCurrency
-    );
-    const resolvedDisplayCurrency: DisplayCurrency =
-      parsed.displayCurrency &&
-      isValidCurrency(parsed.displayCurrency) &&
-      resolvedActiveCurrencies.includes(parsed.displayCurrency)
-        ? parsed.displayCurrency
-        : resolvedActiveCurrencies[0];
-
-    const baseCategories =
-      Array.isArray(parsed.categories) && parsed.categories.length > 0
-        ? parsed.categories
-        : DEFAULT_CATEGORIES.map((c) => ({ ...c }));
-    const baseTasks = Array.isArray(parsed.tasks) ? parsed.tasks : fallback.tasks;
-    const baseBlocks = Array.isArray(parsed.timeBlocks)
-      ? parsed.timeBlocks
-      : fallback.timeBlocks;
-    const migrated = migrateCategoriesAndItems(
-      baseCategories,
-      baseTasks,
-      baseBlocks
-    );
-
-    return {
-      ...fallback,
-      ...parsed,
-      activeCurrencies: resolvedActiveCurrencies,
-      displayCurrency: resolvedDisplayCurrency,
-      profile: { ...fallback.profile, ...(parsed.profile ?? {}) },
-      categories: migrated.categories,
-      sprint: { ...fallback.sprint, ...(parsed.sprint ?? {}) },
-      tasks: migrated.tasks,
-      timeBlocks: migrated.timeBlocks,
-      jobs: Array.isArray(parsed.jobs) ? parsed.jobs : fallback.jobs,
-      career: { ...fallback.career, ...(parsed.career ?? {}) },
-      workDeliverables: Array.isArray(parsed.workDeliverables)
-        ? parsed.workDeliverables
-        : [],
-      careerWins: Array.isArray(parsed.careerWins) ? parsed.careerWins : [],
-      salaryLogs: Array.isArray(parsed.salaryLogs) ? parsed.salaryLogs : [],
-      contentBank: Array.isArray(parsed.contentBank)
-        ? parsed.contentBank.map(normalizeContentItem)
-        : fallback.contentBank,
-      brainDump: Array.isArray(parsed.brainDump)
-        ? parsed.brainDump
-        : fallback.brainDump,
-      wins: Array.isArray(parsed.wins) ? parsed.wins : fallback.wins,
-      projects: Array.isArray(parsed.projects)
-        ? parsed.projects
-        : fallback.projects,
-      vibeLab: Array.isArray(parsed.vibeLab)
-        ? parsed.vibeLab.map(normalizeVibeExperiment)
-        : fallback.vibeLab,
-      expenses: Array.isArray(parsed.expenses)
-        ? parsed.expenses
-        : fallback.expenses,
-      quickLinks: Array.isArray(parsed.quickLinks)
-        ? parsed.quickLinks
-        : fallback.quickLinks,
-    };
+    return normalizeIncomingData(parsed);
   } catch {
     return createEmptyData();
   }
@@ -468,6 +539,9 @@ function applyThemeToDocument(mode: ThemeMode) {
 
 export function LifeOSProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<LifeOSData>(loadInitialData);
+  const [storageUnavailable, setStorageUnavailable] = useState<boolean>(
+    () => !checkLocalStorageAvailable()
+  );
   const [activeTab, setActiveTab] = useState<TabId>("dashboard");
   const [theme, setThemeState] = useState<ThemeMode>(loadInitialTheme);
   const [quickAddTaskOpen, setQuickAddTaskOpen] = useState(false);
@@ -513,7 +587,7 @@ export function LifeOSProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem(DATA_STORAGE_KEY, JSON.stringify(snapshot));
       hasPendingStorageWriteRef.current = false;
     } catch {
-      // ignore storage quota errors
+      setStorageUnavailable(true);
     }
   }, []);
 
@@ -1422,7 +1496,7 @@ export function LifeOSProvider({ children }: { children: React.ReactNode }) {
         const task: Task = {
           id: createId("tsk"),
           title: target.text,
-          category: "Digital Products",
+          category: prev.categories[0]?.name ?? "Work",
           tag: "Sprint",
           completed: false,
           createdAt: getTodayIso(),
@@ -1862,7 +1936,7 @@ export function LifeOSProvider({ children }: { children: React.ReactNode }) {
         id: createId("prj"),
         name: exp.name,
         category: "Digital Product",
-        platform: exp.type === "Roblox" ? "Other" : "Gumroad",
+        platform: "Direct",
         priceUsd: 15,
         status: projectStatus,
         startDate: getTodayIso(),
@@ -1958,6 +2032,25 @@ export function LifeOSProvider({ children }: { children: React.ReactNode }) {
     [touchUpdate]
   );
 
+  const hasSampleItems = useMemo(() => {
+    const hasPrefixed = (items: { id: string }[]) =>
+      items.some((item) => item.id.startsWith(SAMPLE_ID_PREFIX));
+    return (
+      hasPrefixed(data.tasks) ||
+      hasPrefixed(data.timeBlocks) ||
+      hasPrefixed(data.jobs) ||
+      hasPrefixed(data.workDeliverables ?? []) ||
+      hasPrefixed(data.careerWins ?? []) ||
+      hasPrefixed(data.salaryLogs ?? []) ||
+      hasPrefixed(data.contentBank) ||
+      hasPrefixed(data.brainDump) ||
+      hasPrefixed(data.wins) ||
+      hasPrefixed(data.projects) ||
+      hasPrefixed(data.vibeLab) ||
+      hasPrefixed(data.expenses)
+    );
+  }, [data]);
+
   const resetToSampleData = useCallback(() => {
     setData(createSampleData());
   }, []);
@@ -1967,48 +2060,154 @@ export function LifeOSProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const replaceAllData = useCallback((next: LifeOSData) => {
-    const fallback = createEmptyData();
-    const rawAny = next as LifeOSData & { homeCurrency?: unknown };
-    const resolvedActive = normalizeActiveCurrencies(
-      next.activeCurrencies,
-      rawAny.homeCurrency
-    );
-    const resolvedDisplay =
-      next.displayCurrency && resolvedActive.includes(next.displayCurrency)
-        ? next.displayCurrency
-        : resolvedActive[0];
-    const baseCategories =
-      Array.isArray(next.categories) && next.categories.length > 0
-        ? next.categories
-        : DEFAULT_CATEGORIES.map((c) => ({ ...c }));
-    const migrated = migrateCategoriesAndItems(
-      baseCategories,
-      Array.isArray(next.tasks) ? next.tasks : [],
-      Array.isArray(next.timeBlocks) ? next.timeBlocks : []
-    );
-
-    setData({
-      ...fallback,
-      ...next,
-      activeCurrencies: resolvedActive,
-      displayCurrency: resolvedDisplay,
-      categories: migrated.categories,
-      tasks: migrated.tasks,
-      timeBlocks: migrated.timeBlocks,
-      career: { ...fallback.career, ...(next.career ?? {}) },
-      workDeliverables: Array.isArray(next.workDeliverables)
-        ? next.workDeliverables
-        : [],
-      careerWins: Array.isArray(next.careerWins) ? next.careerWins : [],
-      salaryLogs: Array.isArray(next.salaryLogs) ? next.salaryLogs : [],
-      contentBank: Array.isArray(next.contentBank)
-        ? next.contentBank.map(normalizeContentItem)
-        : [],
-      vibeLab: Array.isArray(next.vibeLab)
-        ? next.vibeLab.map(normalizeVibeExperiment)
-        : [],
-    });
+    setData(normalizeIncomingData(next));
   }, []);
+
+  const exportBackup = useCallback(() => {
+    const nowIso = new Date().toISOString();
+    const snapshot: LifeOSData = {
+      ...latestDataRef.current,
+      lastBackupAt: nowIso,
+    };
+    setData(snapshot);
+    flushDataToStorage(snapshot);
+    downloadBackupFile(snapshot);
+  }, [flushDataToStorage]);
+
+  const restoreBackupData = useCallback(
+    (incoming: Partial<LifeOSData>) => {
+      const normalized = normalizeIncomingData({
+        ...incoming,
+        updatedAt: new Date().toISOString(),
+      });
+      if (storageDebounceRef.current !== null) {
+        window.clearTimeout(storageDebounceRef.current);
+        storageDebounceRef.current = null;
+      }
+      flushDataToStorage(normalized);
+      setData(normalized);
+    },
+    [flushDataToStorage]
+  );
+
+  const setBackupReminder = useCallback(
+    (frequency: BackupReminderFrequency) => {
+      touchUpdate((prev) => ({
+        ...prev,
+        backupReminder: frequency,
+      }));
+    },
+    [touchUpdate]
+  );
+
+  const applyPresetStructure = useCallback(
+    (presetId: StarterPresetId) => {
+      const preset = getStarterPresetById(presetId);
+      if (!preset) return;
+      touchUpdate((prev) => ({
+        ...prev,
+        activePresetId: preset.id,
+        categories: preset.categories.map((c) => ({ ...c })),
+        sprint: {
+          ...prev.sprint,
+          sprintName: preset.sprintDefaults.sprintName,
+          productsLabel: preset.sprintDefaults.productsLabel,
+          videosLabel: preset.sprintDefaults.videosLabel,
+          focusLabel: preset.sprintDefaults.focusLabel,
+        },
+        quickLinks: preset.quickLinks.map((l) => ({ ...l })),
+      }));
+    },
+    [touchUpdate]
+  );
+
+  const loadPresetSampleData = useCallback(
+    (presetId: StarterPresetId) => {
+      const preset = getStarterPresetById(presetId);
+      if (!preset) return;
+      const built = createSampleData(presetId);
+      const next: LifeOSData = {
+        ...built,
+        updatedAt: new Date().toISOString(),
+        profile: latestDataRef.current.profile,
+        activeCurrencies: latestDataRef.current.activeCurrencies,
+        displayCurrency: latestDataRef.current.displayCurrency,
+        idrExchangeRate: latestDataRef.current.idrExchangeRate,
+        lowEnergyMode: latestDataRef.current.lowEnergyMode,
+        lastBackupAt: latestDataRef.current.lastBackupAt,
+        backupReminder: latestDataRef.current.backupReminder ?? "weekly",
+      };
+      flushDataToStorage(next);
+      setData(next);
+    },
+    [flushDataToStorage]
+  );
+
+  const clearSampleItems = useCallback((): number => {
+    const prev = latestDataRef.current;
+    const isSample = (item: { id: string }) =>
+      item.id.startsWith(SAMPLE_ID_PREFIX);
+
+    const countRemoved =
+      prev.tasks.filter(isSample).length +
+      prev.timeBlocks.filter(isSample).length +
+      prev.jobs.filter(isSample).length +
+      (prev.workDeliverables ?? []).filter(isSample).length +
+      (prev.careerWins ?? []).filter(isSample).length +
+      (prev.salaryLogs ?? []).filter(isSample).length +
+      prev.contentBank.filter(isSample).length +
+      prev.brainDump.filter(isSample).length +
+      prev.wins.filter(isSample).length +
+      prev.projects.filter(isSample).length +
+      prev.vibeLab.filter(isSample).length +
+      prev.expenses.filter(isSample).length;
+
+    const activePreset = prev.activePresetId
+      ? getStarterPresetById(prev.activePresetId)
+      : undefined;
+    const presetSampleCareer = activePreset?.buildSample().career;
+    const shouldClearCareer =
+      Boolean(presetSampleCareer?.company) &&
+      prev.career.company === presetSampleCareer?.company &&
+      prev.career.title === presetSampleCareer?.title;
+
+    touchUpdate((curr) => ({
+      ...curr,
+      tasks: curr.tasks.filter((item) => !isSample(item)),
+      timeBlocks: curr.timeBlocks.filter((item) => !isSample(item)),
+      jobs: curr.jobs.filter((item) => !isSample(item)),
+      workDeliverables: (curr.workDeliverables ?? []).filter(
+        (item) => !isSample(item)
+      ),
+      careerWins: (curr.careerWins ?? []).filter((item) => !isSample(item)),
+      salaryLogs: (curr.salaryLogs ?? []).filter((item) => !isSample(item)),
+      contentBank: curr.contentBank.filter((item) => !isSample(item)),
+      brainDump: curr.brainDump.filter((item) => !isSample(item)),
+      wins: curr.wins.filter((item) => !isSample(item)),
+      projects: curr.projects
+        .filter((item) => !isSample(item))
+        .map((p) => ({
+          ...p,
+          sales: p.sales.filter((s) => !isSample(s)),
+        })),
+      vibeLab: curr.vibeLab.filter((item) => !isSample(item)),
+      expenses: curr.expenses.filter((item) => !isSample(item)),
+      career: shouldClearCareer
+        ? createEmptyData().career
+        : curr.career,
+      sprint:
+        countRemoved > 0
+          ? {
+              ...curr.sprint,
+              productsShipped: 0,
+              videosUploaded: 0,
+              focusHours: 0,
+            }
+          : curr.sprint,
+    }));
+
+    return countRemoved;
+  }, [touchUpdate]);
 
   const persistCloudResult = useCallback(
     (base: CloudSyncConfig, patch: Partial<CloudSyncConfig>): CloudSyncConfig => {
@@ -2379,9 +2578,17 @@ export function LifeOSProvider({ children }: { children: React.ReactNode }) {
       addQuickLink,
       deleteQuickLink,
       restoreQuickLink,
+      storageUnavailable,
+      hasSampleItems,
       resetToSampleData,
       clearAllData,
       replaceAllData,
+      exportBackup,
+      restoreBackupData,
+      setBackupReminder,
+      applyPresetStructure,
+      loadPresetSampleData,
+      clearSampleItems,
       cloudConfig,
       cloudSyncStatus,
       cloudSyncMessage,
@@ -2476,9 +2683,17 @@ export function LifeOSProvider({ children }: { children: React.ReactNode }) {
       addQuickLink,
       deleteQuickLink,
       restoreQuickLink,
+      storageUnavailable,
+      hasSampleItems,
       resetToSampleData,
       clearAllData,
       replaceAllData,
+      exportBackup,
+      restoreBackupData,
+      setBackupReminder,
+      applyPresetStructure,
+      loadPresetSampleData,
+      clearSampleItems,
       cloudConfig,
       cloudSyncStatus,
       cloudSyncMessage,

@@ -109,12 +109,13 @@ WHAT IS IN THIS FOLDER
 --------------------------------------------------------------------------------
   - Everything you create in Solace saves automatically in your browser's
     local storage — 100% private and offline by default.
-  - To save a manual backup snapshot at any time:
-      Open Profile (top-left avatar) -> Settings -> Tutorial & Data
-      -> click "Download Backup" to export "solace-backup.json".
-  - Want to explore with example items or replay the walkthrough?
-      Open Profile -> Settings -> Tutorial & Data to launch "Flow Tutorial",
-      "Load Sample Data", or "Clear Workspace".
+  - To save or restore a manual backup snapshot at any time:
+      Open Profile (top-left avatar) -> Data & Backup (or Settings -> Backup & Data)
+      -> click "Download Backup" to export "solace-backup.json", or "Restore Backup"
+      to import a saved JSON snapshot.
+  - Want a head start? Open Profile -> Settings -> Starter Presets to pick from
+      7 universal workspace templates ("Apply Structure Only" or "Load Sample Data"),
+      or launch "Flow Tutorial" at any time.
 
 
 3. OPTIONAL: FREE 3-MINUTE GOOGLE CLOUD SYNC (SHEETS + CALENDAR + TASKS)
@@ -185,6 +186,19 @@ function verifyStandaloneHtml(html) {
     html.includes("life-os-onboarded") && html.includes("Make it yours"),
     "Solace-2027.html is missing the 5-step Solace Onboarding tutorial bundle."
   );
+  for (const forbidden of [
+    "Faceless Video",
+    "Silent History",
+    "Quiet Craft",
+    "Antigravity",
+    "Chrono Tower",
+    "Roblox",
+  ]) {
+    assert(
+      !html.includes(forbidden),
+      `Solace-2027.html contains personal/legacy reference: "${forbidden}".`
+    );
+  }
 }
 
 function main() {

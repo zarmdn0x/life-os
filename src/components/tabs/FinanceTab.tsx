@@ -11,6 +11,7 @@ import {
   YAxis,
 } from "recharts";
 import {
+  Download,
   ExternalLink,
   Link2,
   Plus,
@@ -19,6 +20,7 @@ import {
 } from "lucide-react";
 import { ThemeMode, useLifeOS } from "@/context/LifeOSContext";
 import { InputCurrency } from "@/types/life-os";
+import { downloadFinanceCsv } from "@/lib/backup";
 import {
   cn,
   formatMonthLabel,
@@ -287,6 +289,16 @@ export function FinanceTab() {
     }
   };
 
+  const handleExportCsv = () => {
+    const rowCount = downloadFinanceCsv(data, exchangeRates.rates);
+    toast.success("Finance CSV exported", {
+      description:
+        rowCount > 0
+          ? `Saved ${rowCount} entries to solace-finance.csv`
+          : "Saved empty template to solace-finance.csv",
+    });
+  };
+
   const openExpenseDrawer = () => {
     setExpCurrency(data.displayCurrency);
     setExpDate(getTodayIso());
@@ -417,6 +429,18 @@ export function FinanceTab() {
                 ? `Updated ${new Date(exchangeRates.lastUpdatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
                 : "Offline fallback"}
             </span>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleExportCsv}
+              data-testid="finance-export-csv"
+              className="h-8 shrink-0 rounded-full px-3 text-[11px]"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export CSV
+            </Button>
 
             <Button
               type="button"

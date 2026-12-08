@@ -25,6 +25,8 @@ import {
 } from "lucide-react";
 import { useLifeOS } from "@/context/LifeOSContext";
 import { DisplayCurrency } from "@/types/life-os";
+import { STARTER_PRESETS } from "@/data/presets";
+import { getPaletteColorHex } from "@/lib/categories";
 import { CurrencyPicker } from "@/components/ui/currency-picker";
 import { fireCelebration } from "@/lib/celebrate";
 import { IOS_SPRING } from "@/lib/motion";
@@ -101,6 +103,7 @@ export function OnboardingModal({ open, onOpenChange }: OnboardingModalProps) {
     toggleActiveCurrency,
     exchangeRates,
     setLowEnergyMode,
+    applyPresetStructure,
     addTask,
     addProject,
     addVibeExperiment,
@@ -225,7 +228,7 @@ export function OnboardingModal({ open, onOpenChange }: OnboardingModalProps) {
     return true;
   };
 
-  const effectiveCategory = data.categories[0]?.name ?? "Career";
+  const effectiveCategory = data.categories[0]?.name ?? "Work";
 
   const handleAddSampleTask = (e: React.FormEvent) => {
     e.preventDefault();
@@ -428,6 +431,57 @@ export function OnboardingModal({ open, onOpenChange }: OnboardingModalProps) {
                           ) : null}
                           <Icon className="relative z-10 h-3.5 w-3.5" />
                           <span className="relative z-10">{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Optional Starter Preset Picker */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-[11px] font-medium text-[var(--text-secondary)]">
+                      Starter Preset (optional)
+                    </label>
+                    <span className="text-[10px] text-[var(--text-muted)]">
+                      Sets categories & links
+                    </span>
+                  </div>
+                  <div
+                    data-vaul-no-drag
+                    onPointerDown={(e) => e.stopPropagation()}
+                    className="flex flex-wrap gap-1.5"
+                  >
+                    {STARTER_PRESETS.map((preset) => {
+                      const active = data.activePresetId === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          data-testid={`onboarding-preset-${preset.id}`}
+                          aria-pressed={active}
+                          onClick={() => applyPresetStructure(preset.id)}
+                          className={cn(
+                            "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer",
+                            active
+                              ? "border-[var(--accent-soft-border)] bg-[var(--accent-soft-bg)] text-[var(--accent-soft-text)] font-semibold"
+                              : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                          )}
+                        >
+                          <span className="inline-flex items-center gap-0.5">
+                            {preset.categories.slice(0, 3).map((cat) => (
+                              <span
+                                key={cat.id}
+                                className="h-1.5 w-1.5 rounded-full"
+                                style={{
+                                  backgroundColor: getPaletteColorHex(
+                                    cat.color
+                                  ),
+                                }}
+                              />
+                            ))}
+                          </span>
+                          <span>{preset.name.split(" / ")[0]}</span>
                         </button>
                       );
                     })}

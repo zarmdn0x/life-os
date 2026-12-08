@@ -62,7 +62,7 @@ function validateConfig(config: CloudSyncConfig): string | null {
 }
 
 /**
- * Sends Life OS state to Google Apps Script using text/plain to avoid
+ * Sends Solace workspace state to Google Apps Script using text/plain to avoid
  * unnecessary CORS preflight failures on GAS Web App endpoints.
  */
 async function postToGas(

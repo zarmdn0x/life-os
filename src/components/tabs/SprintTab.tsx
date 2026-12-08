@@ -3,20 +3,24 @@ import { AnimatePresence, m } from "framer-motion";
 import { toast } from "sonner";
 import {
   ArrowRight,
+  Check,
   CheckCircle2,
   ChevronDown,
   FileText,
   FlaskConical,
   ListTodo,
   Minus,
+  Pencil,
   Plus,
+  RotateCcw,
   Trash2,
   Trophy,
 } from "lucide-react";
 import { useLifeOS } from "@/context/LifeOSContext";
 import { ContentStage } from "@/types/life-os";
+import { DEFAULT_SPRINT_LABELS } from "@/data/presets";
 import { COLLAPSE_SPRING, IOS_SPRING } from "@/lib/motion";
-import { cn, formatShortDate } from "@/lib/utils";
+import { cn, formatShortDate, getTodayIso, offsetDaysIso } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { LowEnergyLockedButton } from "@/components/ui/low-energy-locked-button";
@@ -178,6 +182,37 @@ export function SprintTab() {
     });
   };
 
+  const handleResetWeek = () => {
+    const previous = {
+      productsShipped: sprint.productsShipped,
+      videosUploaded: sprint.videosUploaded,
+      focusHours: sprint.focusHours,
+      startDate: sprint.startDate,
+      endDate: sprint.endDate,
+    };
+    updateSprint({
+      productsShipped: 0,
+      videosUploaded: 0,
+      focusHours: 0,
+      startDate: getTodayIso(),
+      endDate: offsetDaysIso(6),
+    });
+    toast("Weekly sprint reset", {
+      description: "All 3 weekly counters were reset to 0.",
+      action: {
+        label: "Undo",
+        onClick: () => updateSprint(previous),
+      },
+    });
+  };
+
+  const productsLabel =
+    sprint.productsLabel?.trim() || DEFAULT_SPRINT_LABELS.productsLabel;
+  const videosLabel =
+    sprint.videosLabel?.trim() || DEFAULT_SPRINT_LABELS.videosLabel;
+  const focusLabel =
+    sprint.focusLabel?.trim() || DEFAULT_SPRINT_LABELS.focusLabel;
+
   return (
     <div className="space-y-4">
       {/* 7-Day Sprint Tracker */}
@@ -195,16 +230,35 @@ export function SprintTab() {
               {formatShortDate(sprint.endDate)}
             </p>
           </div>
-          <div className="w-full sm:w-52">
-            <Progress value={sprintPct} className="h-2" />
+          <div className="flex w-full items-center gap-2.5 sm:w-auto">
+            <div className="flex-1 sm:w-44">
+              <Progress value={sprintPct} className="h-2" />
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              data-testid="sprint-reset-week-btn"
+              onClick={handleResetWeek}
+              className="h-7 shrink-0 px-2.5 text-[11px]"
+            >
+              <RotateCcw className="h-3 w-3" />
+              Reset Week
+            </Button>
           </div>
         </CardHeader>
         <CardContent className="grid gap-3 md:grid-cols-3">
           <SprintCounterCard
-            label="Digital Products Shipped"
+            label={productsLabel}
             value={sprint.productsShipped}
             target={sprint.productsTarget}
             step={1}
+            onLabelChange={(nextLabel) =>
+              updateSprint({
+                productsLabel:
+                  nextLabel.trim() || DEFAULT_SPRINT_LABELS.productsLabel,
+              })
+            }
             onValueChange={(v) =>
               updateSprint({ productsShipped: Math.max(0, v) })
             }
@@ -213,10 +267,16 @@ export function SprintTab() {
             }
           />
           <SprintCounterCard
-            label="Faceless Videos Uploaded"
+            label={videosLabel}
             value={sprint.videosUploaded}
             target={sprint.videosTarget}
             step={1}
+            onLabelChange={(nextLabel) =>
+              updateSprint({
+                videosLabel:
+                  nextLabel.trim() || DEFAULT_SPRINT_LABELS.videosLabel,
+              })
+            }
             onValueChange={(v) =>
               updateSprint({ videosUploaded: Math.max(0, v) })
             }
@@ -225,11 +285,17 @@ export function SprintTab() {
             }
           />
           <SprintCounterCard
-            label="Focus Hours"
+            label={focusLabel}
             value={sprint.focusHours}
             target={sprint.focusTarget}
             step={0.5}
             unit="h"
+            onLabelChange={(nextLabel) =>
+              updateSprint({
+                focusLabel:
+                  nextLabel.trim() || DEFAULT_SPRINT_LABELS.focusLabel,
+              })
+            }
             onValueChange={(v) =>
               updateSprint({
                 focusHours: Math.max(0, Number(v.toFixed(1))),
@@ -636,6 +702,7 @@ function SprintCounterCard({
   target,
   step,
   unit = "",
+  onLabelChange,
   onValueChange,
   onTargetChange,
 }: {
@@ -644,19 +711,72 @@ function SprintCounterCard({
   target: number;
   step: number;
   unit?: string;
+  onLabelChange: (label: string) => void;
   onValueChange: (val: number) => void;
   onTargetChange: (target: number) => void;
 }) {
+  const [editingLabel, setEditingLabel] = useState(false);
+  const [draftLabel, setDraftLabel] = useState(label);
+
   const pct =
     target > 0 ? Math.min(100, Math.round((value / target) * 100)) : 0;
+
+  const startEditLabel = () => {
+    setDraftLabel(label);
+    setEditingLabel(true);
+  };
+
+  const commitLabel = () => {
+    const clean = draftLabel.trim();
+    if (clean && clean !== label) {
+      onLabelChange(clean);
+    }
+    setEditingLabel(false);
+  };
 
   return (
     <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-medium text-[var(--text-secondary)]">
-          {label}
-        </span>
-        <span className="tabular-nums text-[11px] text-[var(--text-muted)]">
+        {editingLabel ? (
+          <div className="flex min-w-0 flex-1 items-center gap-1">
+            <Input
+              autoFocus
+              value={draftLabel}
+              onChange={(e) => setDraftLabel(e.target.value)}
+              onBlur={commitLabel}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  commitLabel();
+                } else if (e.key === "Escape") {
+                  setEditingLabel(false);
+                }
+              }}
+              aria-label="Edit counter label"
+              className="h-6 flex-1 px-2 text-[11px]"
+            />
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={commitLabel}
+              aria-label="Save counter label"
+              className="rounded-md p-1 text-[var(--accent)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+            >
+              <Check className="h-3 w-3" />
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={startEditLabel}
+            title="Click to rename counter"
+            className="group flex min-w-0 items-center gap-1 text-left text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+          >
+            <span className="truncate">{label}</span>
+            <Pencil className="h-2.5 w-2.5 shrink-0 text-[var(--text-muted)] opacity-60 transition-opacity group-hover:opacity-100" />
+          </button>
+        )}
+        <span className="shrink-0 tabular-nums text-[11px] text-[var(--text-muted)]">
           {pct}%
         </span>
       </div>

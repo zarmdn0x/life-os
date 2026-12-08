@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import {
+  AlertTriangle,
   BatteryLow,
   Briefcase,
   Flame,
@@ -12,6 +13,7 @@ import {
   PanelLeftOpen,
   Sun,
   Wallet,
+  X,
 } from "lucide-react";
 import { TabId } from "@/types/life-os";
 import {
@@ -19,7 +21,8 @@ import {
   useLifeOS,
 } from "@/context/LifeOSContext";
 import { IOS_SPRING } from "@/lib/motion";
-import { cn, offsetDaysIso } from "@/lib/utils";
+import { computeStreakDays } from "@/lib/stats";
+import { cn } from "@/lib/utils";
 import { MobileGlassDock } from "@/components/layout/MobileGlassDock";
 import { SolaceLogo } from "@/components/ui/solace-logo";
 
@@ -104,29 +107,6 @@ function getGreeting(name: string): string {
   return `${salutation}, ${firstName}`;
 }
 
-function computeStreakDays(
-  winDates: string[],
-  hasCompletedTaskToday: boolean
-): number {
-  const activeDates = new Set(winDates);
-  if (hasCompletedTaskToday) {
-    activeDates.add(offsetDaysIso(0));
-  }
-  let streak = 0;
-  for (let i = 0; i < 60; i++) {
-    const day = offsetDaysIso(-i);
-    if (activeDates.has(day)) {
-      streak += 1;
-    } else if (i === 0) {
-      // Allow yesterday's streak to stay alive before today's first win
-      continue;
-    } else {
-      break;
-    }
-  }
-  return streak;
-}
-
 function ThemeToggleIcon({ theme }: { theme: ThemeMode }) {
   if (theme === "lively-dark") {
     return <Moon className="h-4 w-4 text-[var(--accent)]" />;
@@ -140,9 +120,18 @@ interface AppShellProps {
 }
 
 export function AppShell({ onOpenSettings, children }: AppShellProps) {
-  const { activeTab, setActiveTab, theme, cycleTheme, data, setLowEnergyMode } =
-    useLifeOS();
+  const {
+    activeTab,
+    setActiveTab,
+    theme,
+    cycleTheme,
+    data,
+    setLowEnergyMode,
+    storageUnavailable,
+    exportBackup,
+  } = useLifeOS();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [privateBannerDismissed, setPrivateBannerDismissed] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [scrolledPastTitle, setScrolledPastTitle] = useState(false);
   const [edgeAura, setEdgeAura] = useState<{
@@ -502,6 +491,48 @@ export function AppShell({ onOpenSettings, children }: AppShellProps) {
                 </button>
               </m.div>
             </div>
+          ) : null}
+        </AnimatePresence>
+
+        {/* Subtle Dismissible Private Browsing Warning Banner */}
+        <AnimatePresence>
+          {storageUnavailable && !privateBannerDismissed ? (
+            <m.div
+              key="private-browsing-banner"
+              data-testid="private-browsing-banner"
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.22 }}
+              className="mx-auto w-full max-w-6xl px-4 pt-2 md:px-6"
+            >
+              <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-[var(--warm-soft-border)] bg-[var(--warm-soft-bg)] px-3.5 py-2 text-xs text-[var(--warm-soft-text)]">
+                <div className="flex min-w-0 items-center gap-2">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[var(--warm)]" />
+                  <p className="text-[11px] font-medium leading-snug">
+                    Private browsing detected — download a JSON backup before
+                    closing this tab.
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={exportBackup}
+                    className="rounded-full border border-[var(--warm-soft-border)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] cursor-pointer"
+                  >
+                    Backup
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPrivateBannerDismissed(true)}
+                    aria-label="Dismiss private browsing warning"
+                    className="rounded-lg p-1 text-[var(--warm-soft-text)] opacity-75 transition-opacity hover:opacity-100 cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            </m.div>
           ) : null}
         </AnimatePresence>
 

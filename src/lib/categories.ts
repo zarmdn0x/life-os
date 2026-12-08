@@ -18,9 +18,9 @@ export const CATEGORY_COLOR_PALETTE: CategoryColorOption[] = [
 ];
 
 export const DEFAULT_CATEGORIES: CategoryItem[] = [
-  { id: "cat_real_work", name: "Career", color: "sky" },
-  { id: "cat_digital_products", name: "Digital Products", color: "indigo" },
-  { id: "cat_faceless_video", name: "Faceless Video", color: "amber" },
+  { id: "cat_work", name: "Work", color: "sky" },
+  { id: "cat_projects", name: "Projects", color: "indigo" },
+  { id: "cat_growth", name: "Growth", color: "amber" },
   { id: "cat_personal", name: "Personal", color: "slate" },
 ];
 

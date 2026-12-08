@@ -37,10 +37,10 @@ const VIBE_STAGES: VibeStage[] = [
 ];
 
 const VIBE_TYPE_SUGGESTIONS: string[] = [
-  "Web Game",
-  "Roblox",
   "Web App",
+  "Side Project",
   "AI Tool",
+  "Design Kit",
   "Mobile App",
 ];
 
@@ -64,7 +64,7 @@ export function VibeLabTab() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [name, setName] = useState("");
-  const [type, setType] = useState("Web Game");
+  const [type, setType] = useState("Web App");
   const [stage, setStage] = useState<VibeStage>("Concept");
   const [summary, setSummary] = useState("");
 

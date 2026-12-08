@@ -89,7 +89,7 @@ export function DashboardTab() {
   const [editingBlock, setEditingBlock] = useState<TimeBlock | null>(null);
   const [blockTitle, setBlockTitle] = useState("");
   const [blockCategory, setBlockCategory] = useState<string>(
-    () => data.categories[0]?.name ?? "Career"
+    () => data.categories[0]?.name ?? "Work"
   );
   const [blockStart, setBlockStart] = useState("09:00");
   const [blockEnd, setBlockEnd] = useState("10:30");

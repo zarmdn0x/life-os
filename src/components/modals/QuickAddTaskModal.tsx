@@ -19,7 +19,7 @@ export function QuickAddTaskModal() {
 
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<string>(
-    () => data.categories[0]?.name ?? "Digital Products"
+    () => data.categories[0]?.name ?? "Work"
   );
   const [time, setTime] = useState("");
   const [tag, setTag] = useState<TaskTag>("Priority");
@@ -64,7 +64,7 @@ export function QuickAddTaskModal() {
             <Input
               autoFocus
               required
-              placeholder="e.g. Polish Gumroad product preview"
+              placeholder="e.g. Review weekly priorities"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
             />
